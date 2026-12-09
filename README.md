@@ -1,6 +1,6 @@
-# Hệ thống Cảnh báo Sớm Nguy cơ Học tập
+# Lighthouse — Hệ thống cảnh báo sớm nguy cơ học tập
 
-Đồ án tốt nghiệp — Ngành Kỹ thuật phần mềm, Trường Đại học Đà Lạt.
+Đồ án chuyên ngành — Ngành Kỹ thuật phần mềm, Trường Đại học Đà Lạt.
 
 ## Giới thiệu
 
@@ -39,63 +39,97 @@ gợi ý cải thiện theo quy chế, và gửi email cảnh báo / nhắc cậ
 
 Quy tắc nghiệp vụ và thiết kế: [docs/SPEC.md](docs/SPEC.md) (§12 là thiết kế hiện hành).
 
-## Cài đặt và chạy
+## Cài đặt và chạy trên máy (localhost)
 
-Yêu cầu: **Python 3.9 trở lên** (nhóm đang dùng 3.14).
+### Cần cài trước
 
-Ngoài ra cần **SQL Server** (nhóm dùng bản 2022 Developer, miễn phí) và
-**ODBC Driver 17 for SQL Server**.
+- **Python 3.10 trở lên** (nhóm dùng 3.14). Trên Windows, nếu gõ `python` mà
+  hiện "Python was not found", tắt lối tắt của Microsoft Store: Settings → Apps
+  → Advanced app settings → App execution aliases → tắt `python.exe`,
+  `python3.exe`.
+- **SQL Server** (nhóm dùng 2022 Developer, miễn phí) và **ODBC Driver 17 hoặc
+  18 for SQL Server**.
+- **Git**.
+
+### 1. Lấy mã nguồn và cài thư viện
 
 ```bash
-# 1. Tải mã nguồn
 git clone https://github.com/nguyendinhthach/HeThongCanhBaoHocTap.git
 cd HeThongCanhBaoHocTap
 
-# 2. (Khuyến nghị) Tạo môi trường ảo riêng cho dự án
-python -m venv .venv
-.venv\Scripts\activate          # Windows
-# source .venv/bin/activate     # macOS / Linux
-
-# 3. Cài thư viện
+python -m venv .venv                 # (khuyến nghị) môi trường ảo riêng
+.venv\Scripts\activate               # Windows;  macOS / Linux: source .venv/bin/activate
 python -m pip install -r requirements.txt
-
-# 4. Chạy API (giữ cửa sổ này mở; đúng 1 worker vì tác vụ định kỳ chạy chung)
-python -m uvicorn api.main:app --port 8000
-
-# 5. Mở cửa sổ khác, chạy giao diện sinh viên
-python -m streamlit run giao_dien/app.py
 ```
 
-Cấu hình (khoá JWT, Gmail gửi email, địa chỉ API) đặt trong file `.env`, chép
-từ `.env.example`. Thiếu `.env` vẫn chạy được, nhưng chưa gửi email thật.
-`python -m streamlit run thu_nghiem.py` mở công cụ kiểm thử mô hình không cần
-đăng nhập.
+### 2. Dựng cơ sở dữ liệu
 
-### Dựng cơ sở dữ liệu
-
-Chạy hai tệp SQL theo đúng thứ tự — bằng SSMS (mở tệp rồi nhấn F5) hoặc bằng
-dòng lệnh:
+Chạy hai tệp SQL theo đúng thứ tự, bằng SSMS (mở tệp rồi nhấn F5) hoặc dòng
+lệnh (dùng PowerShell / CMD, không dùng Git Bash):
 
 ```bash
 sqlcmd -S localhost -E -i db/hethongcanhbao.sql        # tạo database, bảng người dùng
 sqlcmd -S localhost -E -I -i db/nang_cap_canh_bao.sql  # 5 bảng của hệ thống cảnh báo
 ```
 
-Tạo tài khoản bằng tab "Đăng ký" trên giao diện.
+Mặc định kết nối SQL Server trên chính máy này bằng xác thực Windows (không
+cần mật khẩu). Máy khác thì đặt `HT_DB_SERVER` (hoặc `HT_DB_URL`) trong `.env`.
 
-Mặc định kết nối tới SQL Server trên chính máy đang chạy, dùng xác thực
-Windows nên không cần mật khẩu. Muốn trỏ sang máy khác thì đặt biến môi
-trường `HT_DB_SERVER`, hoặc `HT_DB_URL` nếu cần chuỗi kết nối riêng.
+### 3. Tạo mô hình học máy (chỉ làm một lần)
 
-Trình duyệt sẽ tự mở tại <http://localhost:8501>. Nhấn `Ctrl+C` trong
-terminal để dừng.
+`models/` và dữ liệu mô phỏng không đưa lên git nên phải tạo lại:
 
-> **Lưu ý:** dùng `python -m streamlit run giao_dien/app.py`, không phải
-> `streamlit run giao_dien/app.py`. Nếu thư mục `Scripts` của Python không nằm trong
-> biến môi trường PATH, gõ trực tiếp `streamlit` sẽ báo lỗi *command not
-> found*.
+```bash
+python ml/mo_phong.py         # sinh data/mo_phong.xlsx (1000 sinh viên ảo, seed cố định)
+python ml/mo_hinh_cuoi.py     # train và lưu models/canh_bao.joblib, models/truot_mon.joblib (vài phút)
+```
 
-Muốn đổi cổng: `python -m streamlit run giao_dien/app.py --server.port 8600`
+Phương pháp được chọn tự động từ `results/so_sanh_tom_tat.csv` (đã có trên
+git). Muốn so sánh lại 5 phương pháp từ đầu: `python ml/so_sanh.py --so-lan-lap 3`
+(khoảng 12 phút) rồi chạy lại `ml/mo_hinh_cuoi.py`.
+
+### 4. Cấu hình `.env`
+
+Chép `.env.example` thành `.env` (file này không đưa lên git) rồi điền:
+
+- `HT_JWT_SECRET`: chuỗi ngẫu nhiên ≥ 32 ký tự, tạo bằng
+  `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
+- `HT_SMTP_USER`, `HT_SMTP_APP_PASSWORD`, `HT_EMAIL_TU`: Gmail gửi email và
+  **mật khẩu ứng dụng** (App password, 16 ký tự viết liền) của Gmail đó. Bỏ
+  trống thì hệ thống vẫn chạy, chỉ không gửi được email.
+
+### 5. Chạy
+
+Mở **hai** cửa sổ terminal ở thư mục dự án (đã kích hoạt `.venv` nếu dùng):
+
+```bash
+# Cửa sổ 1: API (giữ mở; đúng 1 worker vì tác vụ gửi email định kỳ chạy chung)
+python -m uvicorn api.main:app --port 8000
+
+# Cửa sổ 2: giao diện sinh viên
+python -m streamlit run giao_dien/app.py
+```
+
+- Giao diện: <http://localhost:8501> — tạo tài khoản ở tab **Đăng ký**.
+- Tài liệu API (thử trực tiếp được): <http://localhost:8000/docs>.
+- Công cụ kiểm thử mô hình, không cần đăng nhập: `python -m streamlit run thu_nghiem.py`.
+- Dừng: `Ctrl+C` ở từng cửa sổ. Đổi cổng giao diện: thêm `--server.port 8600`.
+
+Dùng `python -m streamlit` / `python -m uvicorn` thay vì gõ thẳng `streamlit`,
+`uvicorn`, vì thư mục `Scripts` của Python có thể không nằm trong PATH.
+
+### 6. Chạy test (tuỳ chọn)
+
+Test CSDL / API / giao diện tự dựng CSDL tạm `HT_THU_REPO` rồi xoá, không đụng
+dữ liệu thật:
+
+```bash
+python db/test_repo_canh_bao.py
+python api/test_api.py
+python giao_dien/test_giao_dien.py
+python -m unittest dich_vu.test_gui_email dich_vu.test_tac_vu_canh_bao
+python ml/test_doc_cong_thong_tin.py      # và các ml/test_*.py khác
+```
 
 ## Cấu trúc thư mục
 
