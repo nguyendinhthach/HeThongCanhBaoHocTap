@@ -52,6 +52,20 @@ PHUONG_PHAP = {
     "LightGBM": lightgbm_model,
 }
 MUC_TIEU_CO_MO_HINH = ("canh_bao", "truot_mon")
+
+# Mức nguy cơ hiển thị cho sinh viên (không hiện điểm nguy cơ vì chưa hiệu
+# chỉnh): >= ngưỡng F2 là "cao" (báo động, gửi email); từ TI_LE_TRUNG_BINH ×
+# ngưỡng là "trung_binh" (nên để ý, không gửi email); dưới nữa là "thap".
+TI_LE_TRUNG_BINH = 0.5
+
+
+def muc_nguy_co(diem_nguy_co, nguong):
+    """"cao" / "trung_binh" / "thap"; chưa có điểm (NaN / None) thì "chua_du_doan"."""
+    if diem_nguy_co is None or pd.isna(diem_nguy_co):
+        return "chua_du_doan"
+    if diem_nguy_co >= nguong:
+        return "cao"
+    return "trung_binh" if diem_nguy_co >= TI_LE_TRUNG_BINH * nguong else "thap"
 TEN_MUC_TIEU = {"canh_bao": "cảnh báo học tập kỳ sau", "truot_mon": "trượt môn"}
 
 

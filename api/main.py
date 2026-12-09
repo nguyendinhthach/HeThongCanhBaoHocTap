@@ -58,6 +58,15 @@ class CapNhatToi(BaseModel):
     nhan_email: bool
 
 
+class DoiMatKhau(BaseModel):
+    mat_khau_cu: str
+    mat_khau_moi: str
+
+
+class XacNhanMatKhau(BaseModel):
+    mat_khau: str
+
+
 class VanBan(BaseModel):
     van_ban: str = Field(description="Toàn bộ chữ trang Xem điểm (Ctrl+A, Ctrl+C)")
 
@@ -98,11 +107,29 @@ def sua_toi(than: CapNhatToi, user_id: int = Depends(nguoi_dung)):
     return repo.ho_so_canh_bao(user_id)
 
 
+@app.post("/toi/doi-mat-khau", status_code=204, tags=["Tài khoản"])
+def doi_mat_khau(than: DoiMatKhau, user_id: int = Depends(nguoi_dung)):
+    """Sai mật khẩu hiện tại / mật khẩu mới ngắn hoặc trùng cũ -> 422."""
+    tai_khoan.doi_mat_khau(user_id, than.mat_khau_cu, than.mat_khau_moi)
+
+
+@app.delete("/toi", status_code=204, tags=["Tài khoản"])
+def xoa_tai_khoan(than: XacNhanMatKhau, user_id: int = Depends(nguoi_dung)):
+    """Xoá tài khoản và toàn bộ dữ liệu; cần nhập lại mật khẩu (sai -> 422)."""
+    tai_khoan.xoa_tai_khoan(user_id, than.mat_khau)
+
+
 # --- Dữ liệu học tập ------------------------------------------------------------
 @app.post("/du-lieu/doc", tags=["Dữ liệu"])
 def doc_du_lieu(than: VanBan, user_id: int = Depends(nguoi_dung)):
     """Đọc văn bản trang Xem điểm để XEM TRƯỚC; không lưu gì."""
     return du_lieu.xem_truoc(than.van_ban)
+
+
+@app.get("/du-lieu/lua-chon", tags=["Dữ liệu"])
+def lua_chon_du_lieu():
+    """Các lựa chọn hợp lệ của muc_vang, hoc_phi, vang_lt, vang_th (không cần đăng nhập)."""
+    return du_lieu.lua_chon()
 
 
 @app.post("/du-lieu", status_code=201, tags=["Dữ liệu"])

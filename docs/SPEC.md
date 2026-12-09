@@ -491,7 +491,17 @@ Trình duyệt ─► Streamlit (giao diện, cổng 8501)
   gửi trùng.
 - Train lại mô hình vẫn chạy tay (`ml/so_sanh.py` rồi `ml/mo_hinh_cuoi.py`),
   không qua API. Tác vụ 3 tự phát hiện mô hình mới.
+- Giao diện sinh viên: `giao_dien/app.py` (gọi API qua `giao_dien/khach_api.py`,
+  địa chỉ API ở `HT_API_URL`). Bốn trang (thêm **Cách Lighthouse dự đoán**: dữ
+  liệu dùng, mô hình đang dùng lấy từ `/suc-khoe`, ba mức nguy cơ, lý do / gợi ý,
+  email, giới hạn): **Kết quả của tôi** (dự đoán mới nhất,
+  trượt từng môn, gợi ý, xu hướng ĐTB, các lần dự đoán trước), **Cập nhật kết
+  quả học tập** (Dữ liệu → Kiểm tra → lưu và dự đoán; hoặc **cập nhật nhanh**:
+  nạp lại lần cập nhật gần nhất, giữ nguyên các học kỳ, chỉ nhập thêm điểm giữa
+  kỳ / tỉ trọng / vắng của môn đang học, lưu thành bản mới), **Tài khoản và email**
+  (bật / tắt nhận email, nhắc tôi sau 7 / 14 ngày, lịch sử email).
 - `thu_nghiem.py` giữ làm công cụ kiểm thử dữ liệu / mô hình, không đăng nhập.
+- `app.py` + `ui/` là giao diện cũ, bỏ khi giao diện mới được duyệt.
 
 ### 12.3 Cơ sở dữ liệu
 
@@ -516,8 +526,10 @@ Quy ước:
 - Cột học kỳ / môn trùng tên cột bảng trong `ml/` để đọc ra là đưa thẳng vào
   `dac_trung.chuan_bi_du_lieu()`. `muc_vang`, `hoc_phi`, `vang_lt`, `vang_th`
   lưu nguyên lựa chọn của form (`ml/doc_form.py`).
-- `muc_nguy_co`: tạm chỉ `cao` (điểm ≥ ngưỡng F2) / `thap`; `chua_du_doan`
-  khi môn chưa có điểm hoặc tỉ trọng giữa kỳ. Mức `trung_binh` chờ duyệt.
+- `muc_nguy_co` (`mo_hinh_cuoi.muc_nguy_co`): `cao` khi điểm ≥ ngưỡng F2
+  (= `bao_dong`, gửi email); `trung_binh` khi điểm ≥ ½ ngưỡng (nên để ý, không
+  gửi email); `thap` khi thấp hơn; `chua_du_doan` khi môn chưa có điểm hoặc tỉ
+  trọng giữa kỳ. Giao diện chỉ hiện mức, không hiện điểm nguy cơ (chưa hiệu chỉnh).
 - `phien_ban_mo_hinh` = thời điểm train lưu trong file `.joblib`; tác vụ 3
   so với giá trị này để biết đã có mô hình mới.
 - Xoá tài khoản thì xoá dây chuyền mọi dữ liệu của người đó.
@@ -532,6 +544,9 @@ như hiện nay); các API còn lại gửi kèm `Authorization: Bearer <token>`
 | `POST /auth/dang-ky`     | không     | Tạo tài khoản: email, mật khẩu, họ tên                                                                                                                 |
 | `POST /auth/dang-nhap`   | không     | Trả token                                                                                                                                              |
 | `GET /toi`, `PATCH /toi` | có        | Xem hồ sơ; bật / tắt `nhan_email`                                                                                                                      |
+| `POST /toi/doi-mat-khau` | có        | Đổi mật khẩu: cần mật khẩu hiện tại; mới ≥ 8 ký tự và khác cũ. Sai → 422 (không phải 401, để giao diện không đăng xuất)                                 |
+| `DELETE /toi`            | có        | Xoá tài khoản khi nhập lại đúng mật khẩu; xoá dây chuyền mọi lần cập nhật, dự đoán, email. Token cũ bị từ chối sau đó                                    |
+| `GET /du-lieu/lua-chon`  | không     | Các lựa chọn hợp lệ của `muc_vang`, `hoc_phi`, `vang_lt`, `vang_th` (để giao diện hiện ô chọn mà không import `ml/`) |
 | `POST /du-lieu/doc`      | có        | Nhận văn bản trang Xem điểm → bảng học kỳ, bảng môn, tên học kỳ, cảnh báo dữ liệu (`canh_bao_du_lieu`). **Không lưu.** Văn bản sai → 422 kèm thông báo |
 | `POST /du-lieu`          | có        | Lưu một lần cập nhật (bảng đã sửa, mức vắng, học phí, nguồn). Dữ liệu sai (`doc_form.kiem_tra`) → 422 kèm danh sách chỗ sai                            |
 | `GET /du-lieu/moi-nhat`  | có        | Lần cập nhật gần nhất, để điền sẵn                                                                                                                     |
@@ -608,7 +623,6 @@ là xong phần giữa kỳ. Người đăng ký muộn không nhận các lần
 | Hàm truy cập dữ liệu cho 5 bảng mới trong `db/repo.py`                                             | Thạch    |
 | Gợi ý cải thiện (luật: điểm cuối kỳ cần đạt để qua môn; ĐTB kỳ tới cần đạt để không dưới ngưỡng)   | Thạch    |
 | FastAPI (§12.4), `dich_vu/`, tác vụ định kỳ (§12.5), email (§12.6)                                 | Huy      |
-| Giao diện Streamlit có đăng nhập gọi API (3 bước Dữ liệu → Kiểm tra → Kết quả như `thu_nghiem.py`) | Sau cùng |
+| Giao diện Streamlit có đăng nhập gọi API (`giao_dien/`)                                            | Thạch    |
 
-Còn chờ duyệt (không chặn việc trên): mức nguy cơ `trung_binh`, giao diện
-nhập tay từ đầu, nội dung gợi ý cải thiện cụ thể.
+Để sau: giao diện nhập tay từ đầu (người không lấy được dữ liệu từ cổng).

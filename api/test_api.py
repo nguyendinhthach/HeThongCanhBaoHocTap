@@ -64,6 +64,30 @@ def test_dang_ky_dang_nhap():
     assert r.json()["nhan_email"] is False
 
 
+def test_doi_mat_khau():
+    dau = dang_ky_va_dang_nhap("doimk")
+    doi = lambda cu, moi: kh.post("/toi/doi-mat-khau", json={"mat_khau_cu": cu, "mat_khau_moi": moi}, headers=dau)
+    assert doi("sai-mat-khau", "matkhaumoi1").status_code == 422          # 422, không đăng xuất người dùng
+    assert doi("matkhau123", "ngan").status_code == 422
+    assert doi("matkhau123", "matkhau123").status_code == 422
+    assert doi("matkhau123", "matkhaumoi1").status_code == 204
+    dang_nhap = lambda mk: kh.post("/auth/dang-nhap", data={"username": "doimk@dlu.edu.vn", "password": mk})
+    assert dang_nhap("matkhau123").status_code == 401 and dang_nhap("matkhaumoi1").status_code == 200
+
+
+def test_xoa_tai_khoan():
+    dau = dang_ky_va_dang_nhap("xoatk")
+    assert luu_tu_van_ban(dau).status_code == 201 and kh.post("/du-doan", headers=dau).status_code == 200
+    assert kh.request("DELETE", "/toi", json={"mat_khau": "sai"}, headers=dau).status_code == 422
+    assert kh.get("/toi", headers=dau).status_code == 200                  # sai mật khẩu: chưa xoá gì
+    assert kh.request("DELETE", "/toi", json={"mat_khau": "matkhau123"}, headers=dau).status_code == 204
+    assert kh.get("/toi", headers=dau).status_code == 401                  # token cũ hết dùng được
+    assert kh.post("/auth/dang-nhap", data={"username": "xoatk@dlu.edu.vn",
+                                            "password": "matkhau123"}).status_code == 401
+    # Đăng ký lại cùng email được (dữ liệu cũ đã xoá hết)
+    assert kh.get("/ket-qua/moi-nhat", headers=dang_ky_va_dang_nhap("xoatk")).json() is None
+
+
 def test_can_dang_nhap():
     for phuong_thuc, duong_dan in [("get", "/toi"), ("post", "/du-doan"), ("get", "/ket-qua/moi-nhat"),
                                    ("get", "/email/lich-su")]:
@@ -141,7 +165,7 @@ def test_nhap_diem_giua_ky_thi_du_doan_mon_va_goi_y():
                                                      vang_lt="Ít hoặc không vắng",
                                                      vang_th="Không vắng buổi nào"))
     mon = kh.post("/du-doan", headers=dau).json()["truot_mon"]
-    assert mon[0]["muc_nguy_co"] in ("cao", "thap") and mon[0]["diem_nguy_co"] is not None
+    assert mon[0]["muc_nguy_co"] in ("cao", "trung_binh", "thap") and mon[0]["diem_nguy_co"] is not None
     assert any("6,5 điểm thi cuối kỳ" in g for g in mon[0]["goi_y"])
     assert mon[1]["muc_nguy_co"] == "chua_du_doan"
 

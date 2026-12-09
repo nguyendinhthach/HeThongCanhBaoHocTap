@@ -60,8 +60,9 @@ def chay(user_id: int, xep_email: bool = True) -> dict:
               "nguong": goi_cb["nguong"]}
 
     lien_tiep = int(gan_nhan_hoc_ky(hk)["so_lan_canh_bao_lien_tiep"].fillna(0).iloc[-1])
+    muc = mo_hinh_cuoi.muc_nguy_co
     ket_qua = [{**cho, **ban_cb, "muc_tieu": "canh_bao", "diem_nguy_co": float(cb["xac_suat"]),
-                "bao_dong": bool(cb["bao_dong"]), "muc_nguy_co": "cao" if cb["bao_dong"] else "thap",
+                "bao_dong": bool(cb["bao_dong"]), "muc_nguy_co": muc(cb["xac_suat"], goi_cb["nguong"]),
                 "ly_do": list(cb["ly_do"]), "goi_y": goi_y.goi_y_hoc_ky(hk)}]
     if lien_tiep < SO_LAN_CANH_BAO_THOI_HOC - 1:
         ket_qua.append({**cho, **ban_cb, "muc_tieu": "thoi_hoc", "diem_nguy_co": 0.0, "bao_dong": False,
@@ -70,7 +71,7 @@ def chay(user_id: int, xep_email: bool = True) -> dict:
                                    f"(tự xét theo quy chế), cần {SO_LAN_CANH_BAO_THOI_HOC - 1} kỳ liên tiếp."})
     else:
         ket_qua.append({**cho, **ban_cb, "muc_tieu": "thoi_hoc", "diem_nguy_co": float(th["xac_suat"]),
-                        "bao_dong": bool(th["bao_dong"]), "muc_nguy_co": "cao" if th["bao_dong"] else "thap",
+                        "bao_dong": bool(th["bao_dong"]), "muc_nguy_co": muc(th["xac_suat"], goi_cb["nguong"]),
                         "ly_do": list(th["ly_do"]), "goi_y": [],
                         "ghi_chu": f"Đã bị cảnh báo {lien_tiep} kỳ liên tiếp (tự xét theo quy chế)."})
 
@@ -81,7 +82,7 @@ def chay(user_id: int, xep_email: bool = True) -> dict:
         ket_qua.append({
             **cho, "muc_tieu": "truot_mon", "stt_mon": int(d["stt_mon"]),
             "diem_nguy_co": None if chua else float(d["xac_suat"]), "bao_dong": bool(d["bao_dong"]),
-            "muc_nguy_co": "chua_du_doan" if chua else ("cao" if d["bao_dong"] else "thap"),
+            "muc_nguy_co": muc(d["xac_suat"], goi_tm["nguong"]),
             "ly_do": list(d["ly_do"]), "ghi_chu": d["ghi_chu"] or None,
             "goi_y": goi_y.goi_y_mon(m["diem_gk"], m["ti_trong_gk"], m["vang_lt"], m["vang_th"]),
             "phuong_phap": goi_tm["phuong_phap"], "phien_ban_mo_hinh": goi_tm["thoi_diem"],

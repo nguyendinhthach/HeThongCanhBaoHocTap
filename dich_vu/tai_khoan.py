@@ -45,6 +45,31 @@ def dang_nhap(email: str, mat_khau: str) -> str:
     return jwt.encode({"sub": str(tk["id"]), "exp": het_han}, cau_hinh.jwt_secret(), algorithm="HS256")
 
 
+def _kiem_mat_khau_hien_tai(user_id: int, mat_khau: str) -> None:
+    """Sai mật khẩu hiện tại -> LoiDuLieu (422, không phải 401: phiên đăng nhập vẫn hợp lệ)."""
+    chuoi_bam = repo.mat_khau_hash(user_id)
+    if not chuoi_bam or not bao_mat.kiem_tra(mat_khau, chuoi_bam):
+        raise LoiDuLieu("Mật khẩu hiện tại không đúng.")
+
+
+def doi_mat_khau(user_id: int, mat_khau_cu: str, mat_khau_moi: str) -> None:
+    """Đổi mật khẩu khi nhập đúng mật khẩu hiện tại; mới phải đủ dài và khác cũ.
+    Token đang dùng vẫn còn hạn đến khi hết giờ (JWT không thu hồi được)."""
+    _kiem_mat_khau_hien_tai(user_id, mat_khau_cu)
+    if len(mat_khau_moi) < MAT_KHAU_TOI_THIEU:
+        raise LoiDuLieu(f"Mật khẩu mới cần ít nhất {MAT_KHAU_TOI_THIEU} ký tự.")
+    if mat_khau_moi == mat_khau_cu:
+        raise LoiDuLieu("Mật khẩu mới phải khác mật khẩu hiện tại.")
+    repo.doi_mat_khau(user_id, bao_mat.bam(mat_khau_moi))
+
+
+def xoa_tai_khoan(user_id: int, mat_khau: str) -> None:
+    """Xoá tài khoản và toàn bộ dữ liệu (lần cập nhật, dự đoán, email) khi nhập đúng
+    mật khẩu. Sau đó mọi token của tài khoản này bị từ chối (user_id_tu_token)."""
+    _kiem_mat_khau_hien_tai(user_id, mat_khau)
+    repo.xoa_tai_khoan(user_id)
+
+
 def user_id_tu_token(token: str) -> int:
     """Kiểm token, trả về user_id. Hết hạn / sai chữ ký / tài khoản đã xoá -> LoiXacThuc."""
     try:
