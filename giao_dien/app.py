@@ -55,7 +55,8 @@ def thanh_tieu_de():
                 unsafe_allow_html=True)
 
 # Khoá nút điều hướng = tên icon trong ui/styles.py
-TRANG = {"risk": "Kết quả của tôi", "add": "Cập nhật kết quả học tập", "account": "Tài khoản và email"}
+TRANG = {"risk": "Kết quả của tôi", "add": "Cập nhật kết quả học tập", "account": "Tài khoản và email",
+         "info": f"Cách {TEN_UNG_DUNG} dự đoán"}
 CHUA_KHAI = "Chưa cung cấp"
 COT_HOC_KY = {"tc_dat_hk": "TC đạt", "dtb_hk": "ĐTB học kỳ", "tctl": "TC tích luỹ",
               "tc_dang_ky": "TC đăng ký", "dtb_tl": "ĐTB tích luỹ", "drl": "ĐRL"}
@@ -638,6 +639,81 @@ def xoa_tai_khoan(token):
                         st.rerun()
 
 
+# --- Cách Lighthouse dự đoán ------------------------------------------------------------
+def trang_gioi_thieu():
+    mo_hinh = goi(api.suc_khoe).get("mo_hinh", {})
+    ten_pp = {m: (v.get("phuong_phap") if isinstance(v, dict) else None) or "chưa có mô hình"
+              for m, v in {"canh_bao": mo_hinh.get("canh_bao"), "truot_mon": mo_hinh.get("truot_mon")}.items()}
+    b.page_title(f"Cách {TEN_UNG_DUNG} dự đoán",
+                 "Dữ liệu nào được dùng, mô hình học từ đâu, và đọc kết quả thế nào")
+    b.spacer(20)
+
+    b.section_title(f"{TEN_UNG_DUNG} dự đoán gì")
+    st.markdown(
+        "Từ kết quả học tập của bạn đến học kỳ gần nhất, hệ thống ước lượng nguy cơ ở **học kỳ đang học**:\n"
+        "- **Bị cảnh báo học tập** khi học kỳ kết thúc (QĐ 600/QĐ-ĐHĐL, Điều 18.1).\n"
+        "- **Bị buộc thôi học do cảnh báo**: chỉ có thể xảy ra khi đã bị cảnh báo 2 kỳ liên tiếp trước đó "
+        "(Điều 18.2a); nếu chưa thì hệ thống ghi rõ là chưa thể xảy ra.\n"
+        "- **Trượt từng môn** đang học, khi môn đó đã có điểm giữa kỳ và tỉ trọng.\n\n"
+        "Điểm khác với tự tra quy chế: quy chế chỉ xét được khi đã có điểm cả kỳ, còn hệ thống dự đoán "
+        "**ngay trong học kỳ**, khi vẫn còn thời gian để cải thiện.")
+
+    b.spacer()
+    b.section_title("Dữ liệu được dùng")
+    st.markdown(
+        "- Mỗi học kỳ đã có điểm: số tín chỉ đạt, ĐTB học kỳ, tín chỉ tích luỹ và đăng ký, ĐTB tích luỹ, "
+        "điểm rèn luyện. Học kỳ hè được gộp vào học kỳ chính ngay trước (Điều 15.8).\n"
+        "- Học kỳ gần nhất: mức vắng học, tình trạng học phí nếu bạn khai (không bắt buộc).\n"
+        "- Môn đang học: số tín chỉ, điểm giữa kỳ và tỉ trọng, mức vắng lý thuyết / thực hành.")
+    b.note("Không dùng họ tên, mã sinh viên, và không lưu văn bản trang Xem điểm; chỉ lưu các số liệu bạn "
+           "xác nhận. Không hỏi và không lưu mật khẩu cổng thông tin của trường.")
+
+    b.spacer()
+    b.section_title("Mô hình học từ đâu")
+    st.markdown(
+        "- **Học có giám sát, phân loại nhị phân**: mô hình học từ các ví dụ đã biết kết quả (có bị cảnh "
+        "báo / có trượt hay không), nhãn gán đúng theo QĐ 600.\n"
+        "- **Dữ liệu huấn luyện mô phỏng**: khảo sát thật quá ít người và không có trường hợp bị cảnh báo, "
+        "nên nhóm sinh dữ liệu sinh viên ảo theo đúng quy tắc tín chỉ và quy chế của trường.\n"
+        "- **So sánh 5 phương pháp**: Decision Tree, Random Forest, SVM, XGBoost, LightGBM; đánh giá chéo "
+        "theo từng sinh viên, chọn phương pháp có PR-AUC cao nhất (chỉ số hợp với dữ liệu ít ca nguy cơ).\n"
+        f"- **Đang dùng**: cảnh báo học tập: **{ten_pp['canh_bao']}**; trượt môn: **{ten_pp['truot_mon']}**. "
+        "Buộc thôi học suy ra từ mô hình cảnh báo.")
+
+    b.spacer()
+    b.section_title("Ba mức nguy cơ")
+    cot1, cot2, cot3 = st.columns(3)
+    cot1.error("**Cao**: điểm nguy cơ từ ngưỡng báo động trở lên. Hệ thống gửi email cảnh báo.")
+    cot2.warning("**Trung bình**: từ một nửa ngưỡng trở lên. Chưa báo động nhưng nên để ý.")
+    cot3.success("**Thấp**: dưới một nửa ngưỡng.")
+    b.note("Ngưỡng báo động được chọn để ưu tiên không bỏ sót người có nguy cơ (chấp nhận báo nhầm nhiều "
+           "hơn bỏ sót). Điểm nguy cơ chỉ dùng để so với ngưỡng, không phải xác suất phần trăm, nên giao diện "
+           "chỉ hiện mức.")
+
+    b.spacer()
+    b.section_title("Lý do và gợi ý")
+    st.markdown(
+        "- **Lý do chính**: những số liệu đẩy nguy cơ của bạn lên nhiều nhất, tính bằng SHAP (giải thích "
+        "từng dự đoán của mô hình). Chỉ hiện khi nguy cơ cao.\n"
+        "- **Gợi ý cải thiện**: tính theo quy chế, không phải đoán: điểm thi cuối kỳ cần đạt để qua môn, "
+        "ĐTB học kỳ tới cần đạt để không dưới ngưỡng cảnh báo, số tín chỉ còn nợ.")
+
+    b.spacer()
+    b.section_title("Email")
+    st.markdown(
+        "- **Cảnh báo**: khi kết quả chuyển sang nguy cơ cao (không gửi lại nếu vẫn cao như lần trước).\n"
+        "- **Nhắc cập nhật**: mỗi học kỳ tối đa 3 lần nhắc nhập điểm giữa kỳ và 2 lần sau thi, cách nhau 15 "
+        "ngày, chỉ khi bạn chưa nhập đủ; hoặc theo hẹn 7 / 14 ngày bạn đặt. Tắt được ở trang Tài khoản và email.")
+
+    b.spacer()
+    b.section_title("Giới hạn")
+    st.markdown(
+        "- Kết quả **chỉ để tham khảo**, không thay thế quyết định học vụ của trường.\n"
+        "- Mô hình học trên dữ liệu mô phỏng nên có thể lệch so với thực tế; sẽ tốt hơn khi có dữ liệu thật.\n"
+        "- Trang Xem điểm không ghi kỳ nào bị cảnh báo, nên lịch sử cảnh báo là hệ thống tự xét theo quy chế.\n"
+        "- Môn chưa có điểm giữa kỳ thì chưa dự đoán trượt được.")
+
+
 # --- Khung trang -------------------------------------------------------------------------
 st.set_page_config(page_title=f"{TEN_UNG_DUNG} · {KHAU_HIEU}", page_icon=ICON, layout="wide",
                    initial_sidebar_state="expanded")
@@ -650,5 +726,6 @@ if not st.session_state.get("token"):
 else:
     st.session_state.setdefault("trang", "risk")
     sidebar()
-    {"risk": trang_ket_qua, "add": trang_cap_nhat, "account": trang_tai_khoan}[st.session_state.trang]()
+    {"risk": trang_ket_qua, "add": trang_cap_nhat, "account": trang_tai_khoan,
+     "info": trang_gioi_thieu}[st.session_state.trang]()
     b.footer(CHAN_TRANG)

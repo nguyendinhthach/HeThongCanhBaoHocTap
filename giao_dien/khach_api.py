@@ -83,6 +83,11 @@ def xoa_tai_khoan(token, mat_khau):
 
 
 # --- Dữ liệu và dự đoán ---------------------------------------------------------
+def suc_khoe():
+    """Trạng thái API, CSDL và mô hình đang dùng (phương pháp, thời điểm train)."""
+    return _goi("GET", "/suc-khoe")
+
+
 def lua_chon():
     return _goi("GET", "/du-lieu/lua-chon")
 

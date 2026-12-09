@@ -492,7 +492,9 @@ Trình duyệt ─► Streamlit (giao diện, cổng 8501)
 - Train lại mô hình vẫn chạy tay (`ml/so_sanh.py` rồi `ml/mo_hinh_cuoi.py`),
   không qua API. Tác vụ 3 tự phát hiện mô hình mới.
 - Giao diện sinh viên: `giao_dien/app.py` (gọi API qua `giao_dien/khach_api.py`,
-  địa chỉ API ở `HT_API_URL`). Ba trang: **Kết quả của tôi** (dự đoán mới nhất,
+  địa chỉ API ở `HT_API_URL`). Bốn trang (thêm **Cách Lighthouse dự đoán**: dữ
+  liệu dùng, mô hình đang dùng lấy từ `/suc-khoe`, ba mức nguy cơ, lý do / gợi ý,
+  email, giới hạn): **Kết quả của tôi** (dự đoán mới nhất,
   trượt từng môn, gợi ý, xu hướng ĐTB, các lần dự đoán trước), **Cập nhật kết
   quả học tập** (Dữ liệu → Kiểm tra → lưu và dự đoán; hoặc **cập nhật nhanh**:
   nạp lại lần cập nhật gần nhất, giữ nguyên các học kỳ, chỉ nhập thêm điểm giữa

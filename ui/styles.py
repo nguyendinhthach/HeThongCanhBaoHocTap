@@ -36,6 +36,11 @@ _ICON_PATHS = {
         '<path d="M2 14.5 C2.6 11.2 5 9.6 8 9.6 C11 9.6 13.4 11.2 14 14.5" '
         'stroke="{c}" stroke-width="1.6" stroke-linecap="round" fill="none"/>'
     ),
+    "info": (
+        '<circle cx="8" cy="8" r="6.6" stroke="{c}" stroke-width="1.6" fill="none"/>'
+        '<rect x="7.2" y="7" width="1.6" height="4.6" rx=".8" fill="{c}"/>'
+        '<rect x="7.2" y="4.2" width="1.6" height="1.6" rx=".8" fill="{c}"/>'
+    ),
 }
 
 

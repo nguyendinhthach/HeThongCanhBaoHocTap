@@ -209,6 +209,17 @@ def test_tat_bat_email_va_hen_nhac():
     assert list(at.dataframe[0].value["Loại"]) == ["Nhắc theo hẹn"]
 
 
+def test_trang_cach_du_doan():
+    at = dang_ky("gd_gioi_thieu")
+    assert at.button(key="nav_info").label == "Cách Lighthouse dự đoán"
+    den_trang(at, "info")
+    noi_dung = chu(at)
+    assert "Cách Lighthouse dự đoán" in noi_dung and "QĐ 600" in noi_dung
+    # phương pháp đang dùng lấy từ API /suc-khoe
+    assert "Random Forest" in noi_dung and "LightGBM" in noi_dung
+    assert [e.value for e in at.error][0].startswith("**Cao**")
+
+
 def o_nhan(at, nhan):
     return next(o for o in at.text_input if o.label == nhan)
 
