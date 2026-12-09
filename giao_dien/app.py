@@ -280,9 +280,46 @@ def trang_cap_nhat():
         buoc_kiem_tra()
 
 
+def ten_ky_tiep(dong):
+    """Tên học kỳ chính sau dòng học kỳ `dong` (kỳ của các môn đang học)."""
+    if pd.isna(dong.get("ky_trong_nam")) or pd.isna(dong.get("nam_bat_dau")):
+        return "học kỳ đang học"
+    nam, ky = int(dong["nam_bat_dau"]), int(dong["ky_trong_nam"])
+    nam, ky = (nam, 2) if ky == 1 else (nam + 1, 1)
+    return f"HK{ky} {nam}–{nam + 1}"
+
+
+def nap_lan_truoc():
+    """Đưa lần cập nhật gần nhất vào bước Kiểm tra ở chế độ cập nhật nhanh: học kỳ giữ
+    nguyên, chỉ sửa điểm giữa kỳ / tỉ trọng / vắng của môn đang học. Lưu thành bản mới."""
+    moi = goi(api.du_lieu_moi_nhat, st.session_state.token)
+    if not moi:
+        return False
+    hoc_ky = [{**d, "ten": ten_ky(d)} for d in moi["bang_hoc_ky"]]
+    lua_chon, cuoi = lua_chon_api(), moi["bang_hoc_ky"][-1]
+    st.session_state.xem = {
+        "nhanh": True, "nguon": moi["nguon"], "thoi_diem": moi["thoi_diem"],
+        "thong_tin": moi["thong_tin"], "hoc_ky": hoc_ky, "mon": moi["bang_mon"],
+        "ky_mon": ten_ky_tiep(cuoi), "canh_bao_du_lieu": [], "hop_le": True, "loi": []}
+    st.session_state.vang_chon = cuoi.get("muc_vang") if cuoi.get("muc_vang") in lua_chon["muc_vang"][:4] else CHUA_KHAI
+    st.session_state.hoc_phi_chon = cuoi.get("hoc_phi") if cuoi.get("hoc_phi") in lua_chon["hoc_phi"][:4] else CHUA_KHAI
+    return True
+
+
 def buoc_du_lieu():
     b.page_title("Cập nhật kết quả học tập", "Bước 1/2 · Lấy dữ liệu từ trang Xem điểm của cổng thông tin")
     b.spacer(20)
+    moi = goi(api.du_lieu_moi_nhat, st.session_state.token)
+    if moi:
+        with st.container(border=True):
+            b.section_title("Chỉ cần thêm điểm giữa kỳ?")
+            b.note(f"Dùng lại số liệu đã lưu lúc {ngay_gio(moi['thoi_diem'])}, chỉ nhập thêm điểm giữa kỳ, "
+                   "tỉ trọng hoặc mức vắng của môn vừa có, không phải sao chép lại trang Xem điểm. Khi có "
+                   "điểm cả học kỳ thì hãy lấy lại dữ liệu từ trang Xem điểm ở bên dưới.")
+            if st.button("Cập nhật nhanh từ lần trước", type="primary", key="btn_nhanh"):
+                nap_lan_truoc()
+                st.rerun()
+        b.spacer(16)
     trai, phai = st.columns([1, 2], gap="large")
     with trai:
         b.section_title("Cách lấy dữ liệu")
@@ -315,27 +352,36 @@ def lua_chon_api():
 
 def buoc_kiem_tra():
     xem, lua_chon = st.session_state.xem, lua_chon_api()
-    b.page_title("Kiểm tra dữ liệu đã đọc",
-                 "Bước 2/2 · Đối chiếu với trang Xem điểm, số nào sai thì bấm vào ô để sửa")
-    b.spacer(20)
-
-    cot1, cot2, cot3 = st.columns(3)
-    cot1.metric("Học kỳ đã có điểm", len(xem["hoc_ky"]))
-    cot2.metric("Môn đang học", len(xem["mon"]))
-    cot3.metric("Ngành", xem["thong_tin"].get("nganh") or "Chưa rõ")
-    if xem["canh_bao_du_lieu"]:
-        st.warning("Cần kiểm tra lại:\n\n" + "\n".join(f"- {c}" for c in xem["canh_bao_du_lieu"]))
-    if not xem["hop_le"]:
-        st.error("Dữ liệu chưa hợp lệ:\n\n" + "\n".join(f"- {l}" for l in xem["loi"]))
-
-    b.spacer(12)
-    b.section_title("Các học kỳ đã có điểm")
+    nhanh = xem.get("nhanh", False)
     hk = pd.DataFrame(xem["hoc_ky"])
-    sua_hk = st.data_editor(
-        hk[["ten", *COT_HOC_KY]], hide_index=True, width="stretch", num_rows="fixed", disabled=["ten"],
-        column_config={"ten": "Học kỳ",
-                       **{c: st.column_config.NumberColumn(n, min_value=0.0) for c, n in COT_HOC_KY.items()}})
-    hk[list(COT_HOC_KY)] = sua_hk[list(COT_HOC_KY)].to_numpy()
+    if nhanh:
+        b.page_title("Cập nhật nhanh điểm giữa kỳ",
+                     f"Dùng lại số liệu đã lưu lúc {ngay_gio(xem['thoi_diem'])} · Nhập thêm điểm giữa kỳ, "
+                     "tỉ trọng hoặc mức vắng rồi lưu")
+        b.spacer(20)
+        with st.expander(f"Các học kỳ đã có điểm ({len(hk)} kỳ, giữ nguyên từ lần trước)"):
+            st.dataframe(hk[["ten", *COT_HOC_KY]].rename(columns={"ten": "Học kỳ", **COT_HOC_KY}),
+                         hide_index=True, width="stretch")
+    else:
+        b.page_title("Kiểm tra dữ liệu đã đọc",
+                     "Bước 2/2 · Đối chiếu với trang Xem điểm, số nào sai thì bấm vào ô để sửa")
+        b.spacer(20)
+        cot1, cot2, cot3 = st.columns(3)
+        cot1.metric("Học kỳ đã có điểm", len(xem["hoc_ky"]))
+        cot2.metric("Môn đang học", len(xem["mon"]))
+        cot3.metric("Ngành", xem["thong_tin"].get("nganh") or "Chưa rõ")
+        if xem["canh_bao_du_lieu"]:
+            st.warning("Cần kiểm tra lại:\n\n" + "\n".join(f"- {c}" for c in xem["canh_bao_du_lieu"]))
+        if not xem["hop_le"]:
+            st.error("Dữ liệu chưa hợp lệ:\n\n" + "\n".join(f"- {l}" for l in xem["loi"]))
+
+        b.spacer(12)
+        b.section_title("Các học kỳ đã có điểm")
+        sua_hk = st.data_editor(
+            hk[["ten", *COT_HOC_KY]], hide_index=True, width="stretch", num_rows="fixed", disabled=["ten"],
+            column_config={"ten": "Học kỳ",
+                           **{c: st.column_config.NumberColumn(n, min_value=0.0) for c, n in COT_HOC_KY.items()}})
+        hk[list(COT_HOC_KY)] = sua_hk[list(COT_HOC_KY)].to_numpy()
 
     vang, hoc_phi = [CHUA_KHAI, *lua_chon["muc_vang"][:4]], [CHUA_KHAI, *lua_chon["hoc_phi"][:4]]
     chon_vang = chon_hoc_phi = CHUA_KHAI
@@ -369,6 +415,9 @@ def buoc_kiem_tra():
             mon[cot] = pd.to_numeric(sua_mon[cot], errors="coerce").to_numpy()
         for cot in ["vang_lt", "vang_th"]:
             mon[cot] = sua_mon[cot].astype(object).where(sua_mon[cot].notna(), None).to_numpy()
+    elif nhanh:
+        st.info("Lần cập nhật trước không có môn đang học nào. Hãy lấy lại dữ liệu từ trang Xem điểm "
+                "(bấm Huỷ rồi làm theo bước 1).")
 
     b.spacer(16)
     nut1, nut2, _ = st.columns([2, 1, 3])
@@ -376,14 +425,14 @@ def buoc_kiem_tra():
         token = st.session_state.token
         goi(api.luu_du_lieu, token, xem["thong_tin"], ve_json(hk.drop(columns=["ten"])), ve_json(mon),
             None if chon_vang == CHUA_KHAI else chon_vang,
-            None if chon_hoc_phi == CHUA_KHAI else chon_hoc_phi)
+            None if chon_hoc_phi == CHUA_KHAI else chon_hoc_phi, nguon=xem.get("nguon", "cong_thong_tin"))
         ket_qua = goi(api.du_doan, token)
         st.session_state.xem = None
         st.session_state.thong_bao = (
             "success", "Đã lưu và dự đoán." + (" Hệ thống sẽ gửi email cảnh báo cho bạn."
                                                if ket_qua.get("email_canh_bao") else ""))
         di_toi("risk")
-    if nut2.button("Đọc lại", width="stretch"):
+    if nut2.button("Huỷ" if nhanh else "Đọc lại", width="stretch"):
         st.session_state.xem = None
         st.rerun()
 
@@ -461,6 +510,13 @@ def trang_ket_qua():
                             for m in kq["truot_mon"]],
             "Gợi ý": [" ".join(m["goi_y"]) for m in kq["truot_mon"]],
         }), hide_index=True, width="stretch")
+        chua = sum(m["muc_nguy_co"] == "chua_du_doan" for m in kq["truot_mon"])
+        if chua:
+            b.note(f"{chua} môn chưa có điểm giữa kỳ nên chưa dự đoán được. Có điểm rồi thì nhập thêm, "
+                   "không cần sao chép lại trang Xem điểm.")
+            if st.button("Nhập thêm điểm giữa kỳ", key="btn_nhap_gk"):
+                if nap_lan_truoc():
+                    di_toi("add")
 
     b.spacer()
     b.section_title("Gợi ý cải thiện")

@@ -83,9 +83,9 @@ def doc_du_lieu(token, van_ban):
     return _goi("POST", "/du-lieu/doc", token, json={"van_ban": van_ban})
 
 
-def luu_du_lieu(token, thong_tin, hoc_ky, mon, muc_vang=None, hoc_phi=None):
+def luu_du_lieu(token, thong_tin, hoc_ky, mon, muc_vang=None, hoc_phi=None, nguon="cong_thong_tin"):
     return _goi("POST", "/du-lieu", token, json={
-        "nguon": "cong_thong_tin", "thong_tin": thong_tin, "hoc_ky": hoc_ky, "mon": mon,
+        "nguon": nguon, "thong_tin": thong_tin, "hoc_ky": hoc_ky, "mon": mon,
         "muc_vang": muc_vang, "hoc_phi": hoc_phi})
 
 

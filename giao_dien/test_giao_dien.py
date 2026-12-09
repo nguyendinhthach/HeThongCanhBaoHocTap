@@ -165,6 +165,35 @@ def test_nguy_co_cao_hien_ly_do_va_xep_email():
     assert "Các lần dự đoán trước" in chu(at)
 
 
+def test_cap_nhat_nhanh_diem_giua_ky_tu_trang_ket_qua():
+    at = doc_van_ban(dang_ky("gd_nhanh"))
+    bam(at, "Lưu và xem dự đoán")
+    assert list(at.dataframe[0].value["Kết quả"]).count("Nguy cơ thấp") == 0     # 6 môn chưa có GK
+    bam(at, key="btn_nhap_gk")
+    assert "Cập nhật nhanh điểm giữa kỳ" in chu(at) and "Kiểm tra dữ liệu đã đọc" not in chu(at)
+    assert len(at.session_state["xem"]["hoc_ky"]) == 6                            # học kỳ giữ nguyên
+    # Như nhập vào bảng môn: môn đầu có điểm giữa kỳ thấp
+    at.session_state["xem"]["mon"][0].update(diem_gk=2.0, ti_trong_gk=0.5)
+    bam(at, "Lưu và xem dự đoán")
+    ket_qua = list(at.dataframe[0].value["Kết quả"])
+    assert ket_qua[0] in ("Nguy cơ cao", "Nguy cơ trung bình", "Nguy cơ thấp")
+    assert ket_qua[1].startswith("Chưa có điểm giữa kỳ")
+    assert "Các lần dự đoán trước" in chu(at)                                      # lưu bản mới
+
+
+def test_cap_nhat_nhanh_tu_trang_cap_nhat_va_huy():
+    at = den_trang(dang_ky("gd_nhanh2"), "add")
+    assert "Chỉ cần thêm điểm giữa kỳ?" not in chu(at)                             # chưa có lần nào
+    doc_van_ban(at)
+    bam(at, "Lưu và xem dự đoán")
+    den_trang(at, "add")
+    assert "Chỉ cần thêm điểm giữa kỳ?" in chu(at)
+    bam(at, key="btn_nhanh")
+    assert "Cập nhật nhanh điểm giữa kỳ" in chu(at)
+    bam(at, "Huỷ")
+    assert "Bước 1/2" in chu(at)
+
+
 # --- Tài khoản và email ----------------------------------------------------------------
 def test_tat_bat_email_va_hen_nhac():
     at = den_trang(dang_ky("gd_email"), "account")

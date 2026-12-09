@@ -494,7 +494,9 @@ Trình duyệt ─► Streamlit (giao diện, cổng 8501)
 - Giao diện sinh viên: `giao_dien/app.py` (gọi API qua `giao_dien/khach_api.py`,
   địa chỉ API ở `HT_API_URL`). Ba trang: **Kết quả của tôi** (dự đoán mới nhất,
   trượt từng môn, gợi ý, xu hướng ĐTB, các lần dự đoán trước), **Cập nhật kết
-  quả học tập** (Dữ liệu → Kiểm tra → lưu và dự đoán), **Tài khoản và email**
+  quả học tập** (Dữ liệu → Kiểm tra → lưu và dự đoán; hoặc **cập nhật nhanh**:
+  nạp lại lần cập nhật gần nhất, giữ nguyên các học kỳ, chỉ nhập thêm điểm giữa
+  kỳ / tỉ trọng / vắng của môn đang học, lưu thành bản mới), **Tài khoản và email**
   (bật / tắt nhận email, nhắc tôi sau 7 / 14 ngày, lịch sử email).
 - `thu_nghiem.py` giữ làm công cụ kiểm thử dữ liệu / mô hình, không đăng nhập.
 - `app.py` + `ui/` là giao diện cũ, bỏ khi giao diện mới được duyệt.
