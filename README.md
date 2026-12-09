@@ -64,9 +64,17 @@ python -m venv .venv
 # 3. Cài thư viện
 python -m pip install -r requirements.txt
 
-# 4. Chạy ứng dụng
-python -m streamlit run app.py
+# 4. Chạy API (giữ cửa sổ này mở; đúng 1 worker vì tác vụ định kỳ chạy chung)
+python -m uvicorn api.main:app --port 8000
+
+# 5. Mở cửa sổ khác, chạy giao diện sinh viên
+python -m streamlit run giao_dien/app.py
 ```
+
+Cấu hình (khoá JWT, Gmail gửi email, địa chỉ API) đặt trong file `.env`, chép
+từ `.env.example`. Thiếu `.env` vẫn chạy được, nhưng chưa gửi email thật.
+`python -m streamlit run thu_nghiem.py` mở công cụ kiểm thử mô hình không cần
+đăng nhập; `app.py` là giao diện cũ, sắp bỏ.
 
 ### Dựng cơ sở dữ liệu
 
@@ -76,6 +84,7 @@ dòng lệnh:
 ```bash
 sqlcmd -S localhost -E -i db/hethongcanhbao.sql   # tạo database và các bảng
 sqlcmd -S localhost -E -i db/du_lieu_mau.sql      # nạp tài khoản demo + 11 môn
+sqlcmd -S localhost -E -I -i db/nang_cap_canh_bao.sql   # 5 bảng của hệ thống cảnh báo
 ```
 
 Tài khoản demo: **demo@dlu.edu.vn** / **demo1234**. Hoặc bấm "Đăng ký" trên

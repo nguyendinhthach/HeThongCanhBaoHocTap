@@ -105,6 +105,12 @@ def doc_du_lieu(than: VanBan, user_id: int = Depends(nguoi_dung)):
     return du_lieu.xem_truoc(than.van_ban)
 
 
+@app.get("/du-lieu/lua-chon", tags=["Dữ liệu"])
+def lua_chon_du_lieu():
+    """Các lựa chọn hợp lệ của muc_vang, hoc_phi, vang_lt, vang_th (không cần đăng nhập)."""
+    return du_lieu.lua_chon()
+
+
 @app.post("/du-lieu", status_code=201, tags=["Dữ liệu"])
 def luu_du_lieu(than: LanCapNhat, user_id: int = Depends(nguoi_dung)):
     lcn_id = du_lieu.luu(user_id, than.nguon, than.thong_tin, than.hoc_ky, than.mon,

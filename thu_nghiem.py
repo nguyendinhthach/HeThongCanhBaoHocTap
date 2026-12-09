@@ -187,13 +187,18 @@ def trang_kiem_tra():
     nut2.button("Quay lại", on_click=den_buoc, args=(BUOC_DU_LIEU,), width="stretch")
 
 
-def the_nguy_co(tieu_de, co_nguy_co, ly_do):
+TEN_MUC = {"cao": "Nguy cơ cao", "trung_binh": "Nguy cơ trung bình", "thap": "Nguy cơ thấp"}
+
+
+def the_nguy_co(tieu_de, muc, ly_do):
     st.subheader(tieu_de)
-    if co_nguy_co:
+    if muc == "cao":
         st.error("**Nguy cơ cao**")
         if ly_do:
             st.write("**Lý do chính**")
             st.markdown("\n".join(f"- {l}" for l in ly_do))
+    elif muc == "trung_binh":
+        st.warning("**Nguy cơ trung bình**: chưa đến ngưỡng báo động nhưng nên để ý.")
     else:
         st.success("**Nguy cơ thấp**: dưới ngưỡng báo động.")
 
@@ -248,9 +253,11 @@ def trang_ket_qua():
              "không thay thế quyết định học vụ của trường.")
 
     lien_tiep = int(gan_nhan_hoc_ky(hk)["so_lan_canh_bao_lien_tiep"].iloc[-1])
+    nguong_cb, nguong_tm = mo_hinh_cuoi.tai("canh_bao")["nguong"], mo_hinh_cuoi.tai("truot_mon")["nguong"]
     trai, phai = st.columns(2, gap="large")
     with trai:
-        the_nguy_co("Bị cảnh báo học tập", bool(dong["bao_dong"]), dong["ly_do"])
+        the_nguy_co("Bị cảnh báo học tập", mo_hinh_cuoi.muc_nguy_co(dong["xac_suat"], nguong_cb),
+                    dong["ly_do"])
     with phai:
         if lien_tiep < SO_LAN_CANH_BAO_THOI_HOC - 1:
             st.subheader("Bị buộc thôi học do cảnh báo")
@@ -258,7 +265,8 @@ def trang_ket_qua():
                     f"quy chế cần {SO_LAN_CANH_BAO_THOI_HOC - 1} kỳ liên tiếp trước đó.")
         else:
             d = th.iloc[0]
-            the_nguy_co("Bị buộc thôi học do cảnh báo", bool(d["bao_dong"]), d["ly_do"])
+            the_nguy_co("Bị buộc thôi học do cảnh báo",
+                        mo_hinh_cuoi.muc_nguy_co(d["xac_suat"], nguong_cb), d["ly_do"])
 
     st.subheader("Trượt từng môn")
     if tm.empty:
@@ -270,8 +278,8 @@ def trang_ket_qua():
             for stt in tm["stt_mon"]]
         bang = pd.DataFrame({
             "Môn": tm["ten_mon"],
-            "Kết quả": np.where(tm["ghi_chu"] != "", tm["ghi_chu"],
-                                np.where(tm["bao_dong"], "Nguy cơ cao", "Nguy cơ thấp")),
+            "Kết quả": [g if g else TEN_MUC[mo_hinh_cuoi.muc_nguy_co(x, nguong_tm)]
+                        for g, x in zip(tm["ghi_chu"], tm["xac_suat"])],
             "Lý do chính": tm["ly_do"].map("; ".join),
             "Gợi ý": [" ".join(g) for g in goi_y_tung_mon],
         })

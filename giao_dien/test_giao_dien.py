@@ -1,0 +1,205 @@
+"""
+Kiểm tra giao diện sinh viên (giao_dien/app.py) với API thật trên CSDL tạm
+HT_THU_REPO (không đụng HT_CANHBAOHOCTAP), qua streamlit.testing.
+
+Chạy:  python giao_dien/test_giao_dien.py
+
+API được gọi qua fastapi.testclient.TestClient thay cho HTTP nên không cần mở
+cổng 8000. Bảng data_editor không gõ được qua AppTest nên phần sửa số liệu
+kiểm bằng cách sửa dữ liệu xem trước trong phiên làm việc.
+"""
+
+import os
+import sys
+import traceback
+
+THU_MUC = os.path.dirname(os.path.abspath(__file__))
+THU_MUC_GOC = os.path.dirname(THU_MUC)
+sys.path[:0] = [THU_MUC, THU_MUC_GOC, os.path.join(THU_MUC_GOC, "ml")]
+
+# Import trước tiên: đặt HT_DB_NAME sang CSDL tạm trước khi engine được tạo
+from db import test_repo_canh_bao as csdl_tam
+os.environ["HT_JWT_SECRET"] = "khoa-chi-de-test-" + "x" * 32
+
+import httpx
+from fastapi.testclient import TestClient
+from streamlit.testing.v1 import AppTest
+
+import khach_api
+from api.main import app as ung_dung_api
+from db import ket_noi
+
+FILE_APP = os.path.join(THU_MUC, "app.py")
+FILE_MAU = os.path.join(THU_MUC_GOC, "ml", "du_lieu_mau", "cong_thong_tin_mau.txt")
+VAN_BAN = open(FILE_MAU, encoding="utf-8").read()
+khach_api.dat_client(TestClient(ung_dung_api))
+
+
+def chay(at):
+    at.run()
+    assert not at.exception, at.exception
+    return at
+
+
+def bam(at, nhan=None, key=None):
+    nut = at.button(key=key) if key else next(b for b in at.button if b.label == nhan)
+    nut.click()
+    return chay(at)
+
+
+def o_nhap(at, key):
+    return at.text_input(key=key)
+
+
+def chu(at):
+    """Toàn bộ chữ markdown trên trang (tiêu đề page_title / section_title là markdown HTML)."""
+    return "\n".join(m.value for m in at.markdown)
+
+
+def mo_app():
+    return chay(AppTest.from_file(FILE_APP, default_timeout=180))
+
+
+def dang_ky(ten):
+    """Mở app, đăng ký tài khoản mới qua tab Đăng ký, trả về AppTest đã đăng nhập."""
+    at = bam(mo_app(), key="tab_register")
+    o_nhap(at, "dk_ho_ten").input(f"SV {ten}")
+    o_nhap(at, "dk_email").input(f"{ten}@dlu.edu.vn")
+    o_nhap(at, "dk_mat_khau").input("matkhau123")
+    o_nhap(at, "dk_nhap_lai").input("matkhau123")
+    return bam(at, key="cta_register")
+
+
+def den_trang(at, khoa):
+    return bam(at, key=f"nav_{khoa}")
+
+
+def doc_van_ban(at, van_ban=VAN_BAN):
+    den_trang(at, "add")
+    at.text_area[0].input(van_ban)
+    return bam(at, "Đọc dữ liệu")
+
+
+# --- Khung và tài khoản ---------------------------------------------------------------
+def test_man_dang_nhap_co_thuong_hieu_va_hai_tab():
+    at = mo_app()
+    assert "Chào mừng đến với Lighthouse" in chu(at)
+    # logo: thanh tiêu đề (nền tối) và màn đăng nhập (nền sáng), cả hai là SVG nhúng
+    assert chu(at).count('src="data:image/svg+xml;base64,') == 2 and 'alt="Lighthouse' in chu(at)
+    assert at.button(key="tab_login").label == "Đăng nhập" and at.button(key="tab_register").label == "Đăng ký"
+    bam(at, key="link_register")
+    assert at.text_input(key="dk_nhap_lai") is not None
+
+
+def test_dang_ky_vao_trang_ket_qua_trong():
+    at = dang_ky("gd_moi")
+    assert "Kết quả của tôi" in chu(at) and "chưa có kết quả" in at.info[0].value
+    assert "SV gd_moi" in chu(at) and "TRƯỜNG ĐẠI HỌC ĐÀ LẠT" in chu(at)       # sidebar: logo DLU + tên
+    assert [at.button(key=f"nav_{k}").label for k in ("risk", "add", "account")] ==         ["Kết quả của tôi", "Cập nhật kết quả học tập", "Tài khoản và email"]
+
+
+def test_dang_nhap_sai_va_mat_khau_khong_khop():
+    at = mo_app()
+    o_nhap(at, "dn_email").input("khong-co@dlu.edu.vn")
+    o_nhap(at, "dn_mat_khau").input("matkhau123")
+    bam(at, key="cta_login")
+    assert "Email hoặc mật khẩu không đúng" in at.error[0].value
+    bam(at, key="tab_register")
+    o_nhap(at, "dk_mat_khau").input("matkhau123")
+    o_nhap(at, "dk_nhap_lai").input("khac")
+    bam(at, key="cta_register")
+    assert any("không khớp" in e.value for e in at.error)
+
+
+def test_dang_xuat():
+    at = bam(dang_ky("gd_ra"), key="btn_logout")
+    assert "Chào mừng đến với Lighthouse" in chu(at)
+
+
+def test_khong_ket_noi_duoc_api_bao_ro():
+    goc = khach_api._client
+    khach_api.dat_client(httpx.Client(base_url="http://127.0.0.1:9", timeout=2))
+    try:
+        at = mo_app()
+        o_nhap(at, "dn_email").input("a@dlu.edu.vn")
+        o_nhap(at, "dn_mat_khau").input("matkhau123")
+        bam(at, key="cta_login")
+        assert "Không kết nối được máy chủ API" in at.error[0].value
+    finally:
+        khach_api.dat_client(goc)
+
+
+# --- Cập nhật và dự đoán ------------------------------------------------------------------
+def test_doc_kiem_tra_luu_va_du_doan():
+    at = doc_van_ban(dang_ky("gd_du_doan"))
+    assert "Kiểm tra dữ liệu đã đọc" in chu(at)
+    assert at.metric[0].value == "6"
+    bam(at, "Lưu và xem dự đoán")
+    assert "Dự đoán cho HK1 2026–2027" in chu(at)
+    assert "Đã lưu và dự đoán" in at.success[0].value
+    assert any("Nguy cơ thấp" in s.value for s in at.success)
+    assert any("Chưa thể xảy ra" in i.value for i in at.info)        # thôi học
+    assert len(at.dataframe[0].value) == 6                              # bảng trượt từng môn
+
+
+def test_doc_van_ban_sai_bao_loi():
+    at = doc_van_ban(dang_ky("gd_sai"), "Trang chủ\nĐăng nhập")
+    assert "Xem điểm" in at.error[0].value
+    assert "Cập nhật kết quả học tập" in chu(at)
+
+
+def test_nguy_co_cao_hien_ly_do_va_xep_email():
+    at = doc_van_ban(dang_ky("gd_cao"))
+    # Học kỳ gần nhất rất kém (như sửa ô ở bước Kiểm tra)
+    at.session_state["xem"]["hoc_ky"][-1].update(dtb_hk=0.3, dtb_tl=1.2, tc_dang_ky=125.0)
+    bam(at, "Lưu và xem dự đoán")
+    assert "sẽ gửi email cảnh báo" in at.success[0].value
+    assert "Nguy cơ cao" in at.error[0].value
+    assert "Lý do chính" in chu(at)
+    den_trang(at, "account")
+    assert "Cảnh báo nguy cơ" in list(at.dataframe[0].value["Loại"])
+
+    # Lần thứ hai: có bảng các lần dự đoán trước
+    doc_van_ban(at)
+    bam(at, "Lưu và xem dự đoán")
+    assert "Các lần dự đoán trước" in chu(at)
+
+
+# --- Tài khoản và email ----------------------------------------------------------------
+def test_tat_bat_email_va_hen_nhac():
+    at = den_trang(dang_ky("gd_email"), "account")
+    assert at.toggle[0].value is True
+    at.toggle[0].set_value(False)
+    chay(at)
+    assert "Đã tắt nhận email" in at.success[0].value
+    assert not any(b.label == "Sau 7 ngày" for b in at.button)
+    at.toggle[0].set_value(True)
+    chay(at)
+    bam(at, "Sau 7 ngày")
+    assert "sau 7 ngày" in at.success[0].value
+    assert list(at.dataframe[0].value["Loại"]) == ["Nhắc theo hẹn"]
+
+
+if __name__ == "__main__":
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    csdl_tam.dung_csdl_tam()
+    loi = 0
+    try:
+        cac_test = [(ten, ham) for ten, ham in globals().items() if ten.startswith("test_")]
+        for ten, ham in cac_test:
+            try:
+                ham()
+                print(f"OK    {ten}")
+            except Exception as e:
+                loi += 1
+                print(f"LỖI   {ten}: {type(e).__name__}: {str(e)[:300]}")
+                traceback.print_exc(limit=3)
+        print(f"\n{len(cac_test) - loi}/{len(cac_test)} test đạt")
+    finally:
+        ket_noi.engine().dispose()
+        cn = csdl_tam._ket_noi_master()
+        csdl_tam.xoa_csdl_tam(cn)
+        cn.close()
+        print(f"Đã xoá CSDL tạm {csdl_tam.TEN_CSDL_THU}")
+    raise SystemExit(1 if loi else 0)

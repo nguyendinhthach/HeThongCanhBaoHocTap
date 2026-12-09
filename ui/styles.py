@@ -31,6 +31,11 @@ _ICON_PATHS = {
         '<rect x="7.2" y="6" width="1.6" height="4" rx=".8" fill="{c}"/>'
         '<rect x="7.2" y="11" width="1.6" height="1.6" rx=".8" fill="{c}"/>'
     ),
+    "account": (
+        '<circle cx="8" cy="5" r="3" stroke="{c}" stroke-width="1.6" fill="none"/>'
+        '<path d="M2 14.5 C2.6 11.2 5 9.6 8 9.6 C11 9.6 13.4 11.2 14 14.5" '
+        'stroke="{c}" stroke-width="1.6" stroke-linecap="round" fill="none"/>'
+    ),
 }
 
 

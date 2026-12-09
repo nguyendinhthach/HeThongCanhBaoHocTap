@@ -141,7 +141,7 @@ def test_nhap_diem_giua_ky_thi_du_doan_mon_va_goi_y():
                                                      vang_lt="Ít hoặc không vắng",
                                                      vang_th="Không vắng buổi nào"))
     mon = kh.post("/du-doan", headers=dau).json()["truot_mon"]
-    assert mon[0]["muc_nguy_co"] in ("cao", "thap") and mon[0]["diem_nguy_co"] is not None
+    assert mon[0]["muc_nguy_co"] in ("cao", "trung_binh", "thap") and mon[0]["diem_nguy_co"] is not None
     assert any("6,5 điểm thi cuối kỳ" in g for g in mon[0]["goi_y"])
     assert mon[1]["muc_nguy_co"] == "chua_du_doan"
 

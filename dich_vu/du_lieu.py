@@ -22,6 +22,12 @@ _LUA_CHON = {"muc_vang": form.MUC_VANG, "hoc_phi": form.HOC_PHI,
              "vang_lt": form.VANG_LY_THUYET, "vang_th": form.VANG_THUC_HANH}
 
 
+def lua_chon() -> dict:
+    """Các lựa chọn hợp lệ cho mức vắng, học phí (học kỳ gần nhất) và vắng từng môn,
+    để giao diện hiện ô chọn mà không phải import ml/."""
+    return {cot: list(gia_tri) for cot, gia_tri in _LUA_CHON.items()}
+
+
 def ve_json(bang: pd.DataFrame) -> list[dict]:
     """DataFrame -> list dict, NaN / NA thành None, số numpy thành số Python."""
     return [{k: (None if not isinstance(v, (list, dict)) and pd.isna(v) else

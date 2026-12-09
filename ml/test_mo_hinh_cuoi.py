@@ -153,6 +153,12 @@ def test_du_doan_file_that():
         print(f"  file thật {muc_tieu}: {len(kq)} dòng, {int(kq['bao_dong'].sum())} báo động")
 
 
+
+def test_muc_nguy_co_ba_muc():
+    m = mo_hinh_cuoi.muc_nguy_co
+    assert [m(x, 0.6) for x in (0.6, 0.9, 0.3, 0.59, 0.29, 0.0)] ==         ["cao", "cao", "trung_binh", "trung_binh", "thap", "thap"]
+    assert m(float("nan"), 0.6) == m(None, 0.6) == "chua_du_doan"
+
 if __name__ == "__main__":
     cac_test = [(ten, ham) for ten, ham in globals().items() if ten.startswith("test_")]
     loi = 0
