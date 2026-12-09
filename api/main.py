@@ -58,6 +58,15 @@ class CapNhatToi(BaseModel):
     nhan_email: bool
 
 
+class DoiMatKhau(BaseModel):
+    mat_khau_cu: str
+    mat_khau_moi: str
+
+
+class XacNhanMatKhau(BaseModel):
+    mat_khau: str
+
+
 class VanBan(BaseModel):
     van_ban: str = Field(description="Toàn bộ chữ trang Xem điểm (Ctrl+A, Ctrl+C)")
 
@@ -96,6 +105,18 @@ def toi(user_id: int = Depends(nguoi_dung)):
 def sua_toi(than: CapNhatToi, user_id: int = Depends(nguoi_dung)):
     repo.dat_nhan_email(user_id, than.nhan_email)
     return repo.ho_so_canh_bao(user_id)
+
+
+@app.post("/toi/doi-mat-khau", status_code=204, tags=["Tài khoản"])
+def doi_mat_khau(than: DoiMatKhau, user_id: int = Depends(nguoi_dung)):
+    """Sai mật khẩu hiện tại / mật khẩu mới ngắn hoặc trùng cũ -> 422."""
+    tai_khoan.doi_mat_khau(user_id, than.mat_khau_cu, than.mat_khau_moi)
+
+
+@app.delete("/toi", status_code=204, tags=["Tài khoản"])
+def xoa_tai_khoan(than: XacNhanMatKhau, user_id: int = Depends(nguoi_dung)):
+    """Xoá tài khoản và toàn bộ dữ liệu; cần nhập lại mật khẩu (sai -> 422)."""
+    tai_khoan.xoa_tai_khoan(user_id, than.mat_khau)
 
 
 # --- Dữ liệu học tập ------------------------------------------------------------

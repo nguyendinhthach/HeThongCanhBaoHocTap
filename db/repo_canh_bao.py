@@ -123,6 +123,28 @@ def dat_nhan_email(user_id: int, bat: bool) -> None:
                    {"bat": int(bool(bat)), "id": user_id})
 
 
+def mat_khau_hash(user_id: int) -> str | None:
+    """Chuỗi băm mật khẩu hiện tại (để kiểm tra trước khi đổi mật khẩu / xoá tài khoản)."""
+    with engine().connect() as cn:
+        return cn.execute(text("SELECT mat_khau_hash FROM dbo.nguoi_dung WHERE id = :id"),
+                          {"id": user_id}).scalar_one_or_none()
+
+
+def doi_mat_khau(user_id: int, mat_khau_bam_moi: str) -> None:
+    """Ghi chuỗi băm mật khẩu mới (POST /toi/doi-mat-khau)."""
+    with engine().begin() as cn:
+        cn.execute(text("UPDATE dbo.nguoi_dung SET mat_khau_hash = :mk WHERE id = :id"),
+                   {"mk": mat_khau_bam_moi, "id": user_id})
+
+
+def xoa_tai_khoan(user_id: int) -> bool:
+    """Xoá tài khoản (DELETE /toi). Mọi bảng tham chiếu nguoi_dung đều ON DELETE
+    CASCADE nên các lần cập nhật, dự đoán, email, môn học cũ bị xoá theo.
+    Trả về False nếu không có tài khoản đó."""
+    with engine().begin() as cn:
+        return cn.execute(text("DELETE FROM dbo.nguoi_dung WHERE id = :id"), {"id": user_id}).rowcount > 0
+
+
 # --- Dữ liệu học tập (mỗi lần cập nhật là một bản mới, không ghi đè) ---------
 def luu_lan_cap_nhat(user_id: int, nguon: str, thong_tin: dict,
                      bang_hoc_ky: pd.DataFrame, bang_mon: pd.DataFrame) -> int:

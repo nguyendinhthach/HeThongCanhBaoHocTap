@@ -74,6 +74,14 @@ def dat_nhan_email(token, bat):
     return _goi("PATCH", "/toi", token, json={"nhan_email": bool(bat)})
 
 
+def doi_mat_khau(token, mat_khau_cu, mat_khau_moi):
+    return _goi("POST", "/toi/doi-mat-khau", token, json={"mat_khau_cu": mat_khau_cu, "mat_khau_moi": mat_khau_moi})
+
+
+def xoa_tai_khoan(token, mat_khau):
+    return _goi("DELETE", "/toi", token, json={"mat_khau": mat_khau})
+
+
 # --- Dữ liệu và dự đoán ---------------------------------------------------------
 def lua_chon():
     return _goi("GET", "/du-lieu/lua-chon")

@@ -586,6 +586,57 @@ def trang_tai_khoan():
             "Gửi lúc": [ngay_gio(e["thoi_diem_gui"]) for e in emails],
         }), hide_index=True, width="stretch")
 
+    b.spacer()
+    trai, phai = st.columns(2, gap="large")
+    with trai:
+        doi_mat_khau(token)
+    with phai:
+        xoa_tai_khoan(token)
+
+
+def doi_mat_khau(token):
+    b.section_title("Đổi mật khẩu")
+    with st.form("doi_mat_khau", clear_on_submit=True):
+        cu = st.text_input("Mật khẩu hiện tại", type="password")
+        moi = st.text_input("Mật khẩu mới (ít nhất 8 ký tự)", type="password")
+        nhap_lai = st.text_input("Nhập lại mật khẩu mới", type="password")
+        if st.form_submit_button("Đổi mật khẩu", type="primary"):
+            if moi != nhap_lai:
+                st.error("Hai lần nhập mật khẩu mới không khớp.")
+            else:
+                try:
+                    api.doi_mat_khau(token, cu, moi)
+                except api.LoiApi as loi:
+                    hien_loi(loi)
+                else:
+                    st.session_state.thong_bao = ("success", "Đã đổi mật khẩu. Lần đăng nhập sau dùng mật khẩu mới.")
+                    st.rerun()
+
+
+def xoa_tai_khoan(token):
+    b.section_title("Xoá tài khoản")
+    st.markdown(f'<style>.st-key-vung_xoa {{ border:1px solid #f3c9c9 !important; background:#fdf6f6; }}'
+                f'.st-key-vung_xoa .stFormSubmitButton button {{ background:{t.DANGER} !important; '
+                f'border-color:{t.DANGER} !important; color:#fff !important; }}</style>', unsafe_allow_html=True)
+    with st.container(key="vung_xoa", border=True):
+        b.note("Xoá vĩnh viễn tài khoản cùng mọi lần cập nhật kết quả học tập, kết quả dự đoán và email. "
+               "Không khôi phục được.")
+        with st.form("xoa_tai_khoan", clear_on_submit=True, border=False):
+            mat_khau = st.text_input("Nhập mật khẩu để xác nhận", type="password")
+            hieu = st.checkbox("Tôi hiểu dữ liệu sẽ bị xoá vĩnh viễn")
+            if st.form_submit_button("Xoá tài khoản"):
+                if not hieu:
+                    st.error("Hãy đánh dấu ô xác nhận trước khi xoá.")
+                else:
+                    try:
+                        api.xoa_tai_khoan(token, mat_khau)
+                    except api.LoiApi as loi:
+                        hien_loi(loi)
+                    else:
+                        dang_xuat()
+                        st.session_state.thong_bao = ("success", "Đã xoá tài khoản và toàn bộ dữ liệu của bạn.")
+                        st.rerun()
+
 
 # --- Khung trang -------------------------------------------------------------------------
 st.set_page_config(page_title=f"{TEN_UNG_DUNG} · {KHAU_HIEU}", page_icon=ICON, layout="wide",

@@ -209,6 +209,51 @@ def test_tat_bat_email_va_hen_nhac():
     assert list(at.dataframe[0].value["Loại"]) == ["Nhắc theo hẹn"]
 
 
+def o_nhan(at, nhan):
+    return next(o for o in at.text_input if o.label == nhan)
+
+
+def test_doi_mat_khau_roi_dang_nhap_lai():
+    at = den_trang(dang_ky("gd_doimk"), "account")
+    o_nhan(at, "Mật khẩu hiện tại").input("sai-mat-khau")
+    o_nhan(at, "Mật khẩu mới (ít nhất 8 ký tự)").input("matkhaumoi1")
+    o_nhan(at, "Nhập lại mật khẩu mới").input("matkhaumoi1")
+    bam(at, "Đổi mật khẩu")
+    assert "Mật khẩu hiện tại không đúng" in at.error[0].value
+    assert "Tài khoản và email" in chu(at)                     # vẫn đăng nhập, không bị đá ra
+    o_nhan(at, "Mật khẩu hiện tại").input("matkhau123")
+    o_nhan(at, "Mật khẩu mới (ít nhất 8 ký tự)").input("matkhaumoi1")
+    o_nhan(at, "Nhập lại mật khẩu mới").input("matkhaumoi1")
+    bam(at, "Đổi mật khẩu")
+    assert "Đã đổi mật khẩu" in at.success[0].value
+
+    bam(at, key="btn_logout")
+    o_nhap(at, "dn_email").input("gd_doimk@dlu.edu.vn")
+    o_nhap(at, "dn_mat_khau").input("matkhaumoi1")
+    bam(at, key="cta_login")
+    assert "Kết quả của tôi" in chu(at)
+
+
+def test_xoa_tai_khoan_can_xac_nhan():
+    at = den_trang(dang_ky("gd_xoa"), "account")
+    o_nhan(at, "Nhập mật khẩu để xác nhận").input("matkhau123")
+    bam(at, "Xoá tài khoản")
+    assert "đánh dấu ô xác nhận" in at.error[0].value          # chưa tick: chưa xoá
+    o_nhan(at, "Nhập mật khẩu để xác nhận").input("sai")
+    at.checkbox[0].check()
+    bam(at, "Xoá tài khoản")
+    assert "Mật khẩu hiện tại không đúng" in at.error[0].value
+    o_nhan(at, "Nhập mật khẩu để xác nhận").input("matkhau123")
+    at.checkbox[0].check()
+    bam(at, "Xoá tài khoản")
+    assert "Chào mừng đến với Lighthouse" in chu(at)
+    assert "Đã xoá tài khoản" in at.success[0].value
+    o_nhap(at, "dn_email").input("gd_xoa@dlu.edu.vn")
+    o_nhap(at, "dn_mat_khau").input("matkhau123")
+    bam(at, key="cta_login")
+    assert "Email hoặc mật khẩu không đúng" in at.error[0].value
+
+
 if __name__ == "__main__":
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")

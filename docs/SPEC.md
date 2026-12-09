@@ -542,6 +542,8 @@ như hiện nay); các API còn lại gửi kèm `Authorization: Bearer <token>`
 | `POST /auth/dang-ky`     | không     | Tạo tài khoản: email, mật khẩu, họ tên                                                                                                                 |
 | `POST /auth/dang-nhap`   | không     | Trả token                                                                                                                                              |
 | `GET /toi`, `PATCH /toi` | có        | Xem hồ sơ; bật / tắt `nhan_email`                                                                                                                      |
+| `POST /toi/doi-mat-khau` | có        | Đổi mật khẩu: cần mật khẩu hiện tại; mới ≥ 8 ký tự và khác cũ. Sai → 422 (không phải 401, để giao diện không đăng xuất)                                 |
+| `DELETE /toi`            | có        | Xoá tài khoản khi nhập lại đúng mật khẩu; xoá dây chuyền mọi lần cập nhật, dự đoán, email. Token cũ bị từ chối sau đó                                    |
 | `GET /du-lieu/lua-chon`  | không     | Các lựa chọn hợp lệ của `muc_vang`, `hoc_phi`, `vang_lt`, `vang_th` (để giao diện hiện ô chọn mà không import `ml/`) |
 | `POST /du-lieu/doc`      | có        | Nhận văn bản trang Xem điểm → bảng học kỳ, bảng môn, tên học kỳ, cảnh báo dữ liệu (`canh_bao_du_lieu`). **Không lưu.** Văn bản sai → 422 kèm thông báo |
 | `POST /du-lieu`          | có        | Lưu một lần cập nhật (bảng đã sửa, mức vắng, học phí, nguồn). Dữ liệu sai (`doc_form.kiem_tra`) → 422 kèm danh sách chỗ sai                            |

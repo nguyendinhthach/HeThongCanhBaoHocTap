@@ -292,14 +292,23 @@ def test_tat_email_thi_khong_gui():
     assert eid not in [e["id"] for e in repo.email_den_han()]
 
 
+def test_doi_mat_khau():
+    uid = tao_nguoi("doi_mk")
+    assert repo.mat_khau_hash(uid) == "bam"
+    repo.doi_mat_khau(uid, "bam_moi")
+    assert repo.mat_khau_hash(uid) == "bam_moi"
+    assert repo.tai_khoan_theo_email("doi_mk@dlu.edu.vn")["mat_khau_hash"] == "bam_moi"
+
+
 def test_xoa_tai_khoan_xoa_sach():
     from sqlalchemy import text
     uid = tao_nguoi("xoa")
     lcn = luu_mau(uid)
     dd = repo.luu_du_doan(lcn, [mot_ket_qua(), mot_ket_qua("truot_mon", stt_mon=1)])
     repo.them_email(uid, "canh_bao", "x", "x", du_doan_id=dd[0])
+    assert repo.xoa_tai_khoan(uid) is True
+    assert repo.xoa_tai_khoan(uid) is False and repo.ho_so_canh_bao(uid) is None
     with ket_noi.engine().begin() as cn:
-        cn.execute(text("DELETE FROM dbo.nguoi_dung WHERE id = :id"), {"id": uid})
         con = cn.execute(text("""SELECT (SELECT COUNT(*) FROM dbo.lan_cap_nhat WHERE user_id = :id)
                                       + (SELECT COUNT(*) FROM dbo.email_da_gui WHERE user_id = :id)
                                       + (SELECT COUNT(*) FROM dbo.du_doan WHERE lan_cap_nhat_id = :lcn)"""),
