@@ -3,6 +3,7 @@
 import smtplib
 import ssl
 from email.message import EmailMessage
+from email.utils import formataddr
 
 from dich_vu import cau_hinh
 
@@ -14,7 +15,7 @@ def gui_email(den: str, tieu_de: str, noi_dung: str) -> None:
         raise RuntimeError("Cần cấu hình HT_SMTP_USER, HT_SMTP_APP_PASSWORD và HT_EMAIL_TU trong .env.")
 
     thu = EmailMessage()
-    thu["From"] = smtp["tu"]
+    thu["From"] = formataddr((smtp.get("ten_tu") or "", smtp["tu"]))   # "Lighthouse DLU <...>"
     thu["To"] = den
     thu["Subject"] = tieu_de
     thu.set_content(noi_dung)

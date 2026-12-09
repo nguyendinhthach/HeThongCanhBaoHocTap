@@ -46,6 +46,8 @@ def smtp() -> dict:
         "user": os.environ.get("HT_SMTP_USER", ""),
         "mat_khau": os.environ.get("HT_SMTP_APP_PASSWORD", ""),
         "tu": os.environ.get("HT_EMAIL_TU") or os.environ.get("HT_SMTP_USER", ""),
+        # Tên hiện ở ô người gửi; Gmail lấy từ dòng From, không lấy tên tài khoản Google
+        "ten_tu": os.environ.get("HT_EMAIL_TEN", "Lighthouse DLU"),
     }
 
 

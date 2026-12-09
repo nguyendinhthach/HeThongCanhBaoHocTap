@@ -8,7 +8,7 @@ class GuiEmailTests(unittest.TestCase):
     def test_gui_email_uses_configured_smtp_and_tls(self):
         cau_hinh_smtp = {
             "host": "smtp.example.test", "port": 587, "user": "team@example.test",
-            "mat_khau": "app-password", "tu": "alerts@example.test",
+            "mat_khau": "app-password", "tu": "alerts@example.test", "ten_tu": "Lighthouse DLU",
         }
         with patch.object(cau_hinh, "smtp", return_value=cau_hinh_smtp), \
                 patch.object(gui_email.smtplib, "SMTP") as smtp_factory:
@@ -20,6 +20,7 @@ class GuiEmailTests(unittest.TestCase):
             smtp.starttls.assert_called_once()
             smtp.login.assert_called_once_with("team@example.test", "app-password")
             thu = smtp.send_message.call_args.args[0]
+            self.assertEqual(thu["From"], "Lighthouse DLU <alerts@example.test>")   # có tên người gửi
             self.assertEqual(thu["To"], "student@example.test")
             self.assertEqual(thu["Subject"], "Tiêu đề")
             self.assertEqual(thu.get_content().strip(), "Nội dung")
