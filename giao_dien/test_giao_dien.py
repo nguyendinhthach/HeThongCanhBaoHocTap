@@ -184,6 +184,8 @@ def test_cap_nhat_nhanh_diem_giua_ky_tu_trang_ket_qua():
 def test_cap_nhat_nhanh_tu_trang_cap_nhat_va_huy():
     at = den_trang(dang_ky("gd_nhanh2"), "add")
     assert "Chỉ cần thêm điểm giữa kỳ?" not in chu(at)                             # chưa có lần nào
+    assert at.expander[0].label.startswith("Hướng dẫn có ảnh")                      # 4 ảnh hướng dẫn
+    assert len(at.get("image")) == 4
     doc_van_ban(at)
     bam(at, "Lưu và xem dự đoán")
     den_trang(at, "add")

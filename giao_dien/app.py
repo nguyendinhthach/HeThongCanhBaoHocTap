@@ -307,6 +307,26 @@ def nap_lan_truoc():
     return True
 
 
+def huong_dan_co_anh(mo_san):
+    """Ảnh chụp trang Xem điểm (giao_dien/assets/huong_dan/), khoanh đỏ chỗ cần chọn / bấm."""
+    thu_muc = os.path.join(THU_MUC_ASSETS, "huong_dan")
+    with st.expander("Hướng dẫn có ảnh: lấy dữ liệu từ trang Xem điểm", expanded=mo_san):
+        st.markdown("**Bước 1.** Đăng nhập **online.dlu.edu.vn**, ở thanh bên trái chọn **Chức năng tra cứu → "
+                    "Xem điểm**.")
+        st.image(os.path.join(thu_muc, "buoc1_sidebar.png"), width=260)
+        st.markdown("**Bước 2.** Ở trang **Kết quả học tập**, để **Năm học** và **Học kỳ** là **Tất cả**, chọn "
+                    "**Xem điểm sinh viên**.")
+        st.image(os.path.join(thu_muc, "buoc2_xem_diem.png"), width="stretch")
+        st.markdown("**Bước 3.** Ở **học kỳ đang học**, bấm **mũi tên** cuối dòng từng môn để mở chi tiết "
+                    "(các học kỳ trước không cần mở).")
+        st.image(os.path.join(thu_muc, "buoc3_mui_ten.png"), width="stretch")
+        st.markdown("Mở đúng thì hiện bảng **Chi tiết học phần** có dòng **Điểm Thi giữa học phần**. Môn "
+                    "chưa có điểm giữa kỳ thì dòng này để trống, không sao.")
+        st.image(os.path.join(thu_muc, "buoc3_chi_tiet.png"), width="stretch")
+        st.markdown("**Bước 4.** Nhấn **Ctrl+A** rồi **Ctrl+C** để sao chép cả trang.\n\n"
+                    "**Bước 5.** Nhấp vào ô văn bản bên dưới, nhấn **Ctrl+V**, rồi bấm **Đọc dữ liệu**.")
+
+
 def buoc_du_lieu():
     b.page_title("Cập nhật kết quả học tập", "Bước 1/2 · Lấy dữ liệu từ trang Xem điểm của cổng thông tin")
     b.spacer(20)
@@ -321,16 +341,18 @@ def buoc_du_lieu():
                 nap_lan_truoc()
                 st.rerun()
         b.spacer(16)
+    huong_dan_co_anh(mo_san=not moi)
+    b.spacer(16)
     trai, phai = st.columns([1, 2], gap="large")
     with trai:
         b.section_title("Cách lấy dữ liệu")
         st.markdown(
-            "1. Đăng nhập **online.dlu.edu.vn**, vào **Kết quả học tập**, chọn **Xem điểm "
-            "sinh viên**, để Năm học và Học kỳ ở mức tất cả.\n"
-            "2. Muốn dự đoán từng môn: bấm **mũi tên** ở cuối dòng từng môn **của học kỳ "
+            "1. Đăng nhập **online.dlu.edu.vn**, chọn **Chức năng tra cứu → Xem điểm**.\n"
+            "2. Để Năm học và Học kỳ là **Tất cả**, chọn **Xem điểm sinh viên**.\n"
+            "3. Muốn dự đoán từng môn: bấm **mũi tên** ở cuối dòng từng môn **của học kỳ "
             "đang học** để mở Chi tiết (có điểm giữa kỳ). Các học kỳ trước không cần mở.\n"
-            "3. Nhấn **Ctrl+A** rồi **Ctrl+C**.\n"
-            "4. Nhấp vào ô bên cạnh, nhấn **Ctrl+V**, rồi bấm **Đọc dữ liệu**.")
+            "4. Nhấn **Ctrl+A** rồi **Ctrl+C**.\n"
+            "5. Nhấp vào ô bên cạnh, nhấn **Ctrl+V**, rồi bấm **Đọc dữ liệu**.")
         b.note("Hệ thống không đọc họ tên, mã sinh viên và không lưu văn bản này; chỉ lưu các số liệu "
                "bạn xác nhận ở bước 2.")
     with phai:
