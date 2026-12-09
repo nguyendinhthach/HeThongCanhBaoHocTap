@@ -478,7 +478,7 @@ Trình duyệt ─► Streamlit (giao diện, cổng 8501)
                FastAPI (cổng 8000) — chạy ĐÚNG 1 tiến trình (1 worker)
                 ├─ dich_vu/   logic: đọc dữ liệu, dự đoán, gợi ý, lưu, soạn email
                 │    ├─ ml/          bộ đọc, đặc trưng, mô hình models/*.joblib
-                │    └─ db/repo.py   → SQL Server HT_CANHBAOHOCTAP
+                │    └─ db/repo_canh_bao.py → SQL Server HT_CANHBAOHOCTAP
                 ├─ APScheduler       tác vụ định kỳ (§12.5), cùng tiến trình
                 └─ SMTP Gmail        gửi email (§12.6)
 ```
@@ -501,7 +501,7 @@ Trình duyệt ─► Streamlit (giao diện, cổng 8501)
   kỳ / tỉ trọng / vắng của môn đang học, lưu thành bản mới), **Tài khoản và email**
   (bật / tắt nhận email, nhắc tôi sau 7 / 14 ngày, lịch sử email).
 - `thu_nghiem.py` giữ làm công cụ kiểm thử dữ liệu / mô hình, không đăng nhập.
-- `app.py` + `ui/` là giao diện cũ, bỏ khi giao diện mới được duyệt.
+- Giao diện cũ (`app.py`, `ui/screens`, `db/repo.py`) đã bỏ (12/2026); `ui/` chỉ còn khung CSS và khối dùng chung.
 
 ### 12.3 Cơ sở dữ liệu
 
@@ -620,7 +620,7 @@ là xong phần giữa kỳ. Người đăng ký muộn không nhận các lần
 
 | Việc                                                                                               | Ai       |
 | -------------------------------------------------------------------------------------------------- | -------- |
-| Hàm truy cập dữ liệu cho 5 bảng mới trong `db/repo.py`                                             | Thạch    |
+| Hàm truy cập dữ liệu cho 5 bảng mới trong `db/repo_canh_bao.py`                                    | Thạch    |
 | Gợi ý cải thiện (luật: điểm cuối kỳ cần đạt để qua môn; ĐTB kỳ tới cần đạt để không dưới ngưỡng)   | Thạch    |
 | FastAPI (§12.4), `dich_vu/`, tác vụ định kỳ (§12.5), email (§12.6)                                 | Huy      |
 | Giao diện Streamlit có đăng nhập gọi API (`giao_dien/`)                                            | Thạch    |

@@ -1,6 +1,6 @@
 """Giao diện thử nghiệm dự đoán từ kết quả học tập trên cổng thông tin sinh viên.
 
-Tách riêng khỏi app.py và ui/ (giao diện cũ): chỉ để kiểm thử dữ liệu và mô
+Tách riêng khỏi giao diện sinh viên (giao_dien/): chỉ để kiểm thử dữ liệu và mô
 hình, không dùng cơ sở dữ liệu, không lưu văn bản người dùng đưa vào.
 
 Chạy:  streamlit run thu_nghiem.py

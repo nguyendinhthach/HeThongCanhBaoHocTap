@@ -29,6 +29,6 @@ def kiem_tra(mat_khau: str, chuoi_bam: str) -> bool:
         return bcrypt.checkpw(mat_khau.encode("utf-8"),
                               chuoi_bam.encode("ascii"))
     except ValueError:
-        # Chuỗi trong CSDL không đúng định dạng bcrypt — ví dụ tài khoản demo
-        # nạp bằng db/du_lieu_mau.sql. Coi như sai mật khẩu, không cho vào.
+        # Chuỗi trong CSDL không đúng định dạng bcrypt (ví dụ tài khoản nạp
+        # tay bằng SQL). Coi như sai mật khẩu, không cho vào.
         return False

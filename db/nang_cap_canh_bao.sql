@@ -7,8 +7,8 @@
 
    Script này CHỈ THÊM, không xoá bảng hay dữ liệu nào, và chạy lại nhiều lần
    vẫn an toàn (bảng / cột đã có thì bỏ qua). Bảng của giao diện cũ (mon_hoc,
-   diem_thanh_phan, du_doan_canh_bao...) giữ nguyên để app.py cũ chạy tiếp cho
-   tới khi giao diện mới thay xong.
+   diem_thanh_phan, du_doan_canh_bao...) không còn code nào dùng (giao diện cũ
+   đã bỏ) nhưng script này không xoá chúng.
    ============================================================================ */
 
 USE HT_CANHBAOHOCTAP;

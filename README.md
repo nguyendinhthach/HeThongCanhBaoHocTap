@@ -4,11 +4,11 @@
 
 ## Giới thiệu
 
-Hệ thống hỗ trợ sinh viên tự theo dõi tình hình học tập và cảnh báo sớm nguy
-cơ trượt môn, bị cảnh báo học vụ hoặc thôi học — dựa trên mô hình học máy
-được huấn luyện từ dữ liệu học tập (điểm các học kỳ, chuyên cần, tín chỉ,
-điểm rèn luyện...). Ngoài việc cảnh báo, hệ thống còn giải thích lý do dẫn
-đến nguy cơ và gợi ý hướng cải thiện cụ thể cho từng sinh viên.
+**Lighthouse** — hệ thống cảnh báo sớm nguy cơ học tập cho sinh viên Trường Đại
+học Đà Lạt. Sinh viên sao chép trang Xem điểm của cổng thông tin, hệ thống dự
+đoán ngay trong học kỳ nguy cơ bị cảnh báo học tập, bị buộc thôi học và trượt
+từng môn (học có giám sát, nhãn theo QĐ 600/QĐ-ĐHĐL), giải thích lý do (SHAP),
+gợi ý cải thiện theo quy chế, và gửi email cảnh báo / nhắc cập nhật.
 
 ## Thông tin đồ án
 
@@ -24,25 +24,20 @@ cơ trượt môn, bị cảnh báo học vụ hoặc thôi học — dựa trê
 - **Ngôn ngữ:** Python
 - **Giao diện:** Streamlit
 - **Học máy:** Scikit-learn, XGBoost/LightGBM, SHAP
-- **Backend:** FastAPI/Flask, APScheduler (tác vụ định kỳ)
+- **Backend:** FastAPI (JWT), APScheduler (tác vụ định kỳ), gửi email qua Gmail SMTP
 - **Cơ sở dữ liệu:** SQL Server
 
-## Trạng thái hiện tại
+## Chức năng
 
-🚧 Bốn màn hình đã chạy thật trên cơ sở dữ liệu: Đăng nhập/Đăng ký,
-Dashboard, Thêm/cập nhật môn học, Cảnh báo & Mục tiêu.
+- Đăng ký, đăng nhập, đổi mật khẩu, xoá tài khoản.
+- Cập nhật kết quả học tập từ trang Xem điểm (kiểm tra và sửa trước khi lưu),
+  hoặc cập nhật nhanh điểm giữa kỳ từ lần trước.
+- Dự đoán 3 mục tiêu với 3 mức nguy cơ, lý do chính, gợi ý cải thiện, xu hướng
+  ĐTB, lịch sử các lần dự đoán.
+- Email cảnh báo khi nguy cơ chuyển sang cao; nhắc cập nhật theo học kỳ và theo
+  hẹn 7 / 14 ngày.
 
-**Đã xong:** đăng ký và đăng nhập (mật khẩu băm bcrypt), nhập/sửa/xoá môn học
-và điểm thành phần, tính GPA hai thang điểm, biểu đồ xu hướng, quy tắc đếm
-lần học. Dữ liệu lưu trong SQL Server, mỗi tài khoản chỉ thấy dữ liệu của
-mình.
-
-**Chưa xong:** mô hình học máy. Mức nguy cơ, lý do cảnh báo, gợi ý cải thiện
-và % khả năng đạt mục tiêu vẫn là số liệu cố định trong `ui/data.py` — chỗ
-lưu trong cơ sở dữ liệu đã dựng sẵn nhưng chưa có gì ghi vào. Tác vụ định kỳ
-và gửi email cũng chưa làm.
-
-Quy tắc nghiệp vụ được mô tả trong [docs/SPEC.md](docs/SPEC.md).
+Quy tắc nghiệp vụ và thiết kế: [docs/SPEC.md](docs/SPEC.md) (§12 là thiết kế hiện hành).
 
 ## Cài đặt và chạy
 
@@ -74,7 +69,7 @@ python -m streamlit run giao_dien/app.py
 Cấu hình (khoá JWT, Gmail gửi email, địa chỉ API) đặt trong file `.env`, chép
 từ `.env.example`. Thiếu `.env` vẫn chạy được, nhưng chưa gửi email thật.
 `python -m streamlit run thu_nghiem.py` mở công cụ kiểm thử mô hình không cần
-đăng nhập; `app.py` là giao diện cũ, sắp bỏ.
+đăng nhập.
 
 ### Dựng cơ sở dữ liệu
 
@@ -82,13 +77,11 @@ Chạy hai tệp SQL theo đúng thứ tự — bằng SSMS (mở tệp rồi nh
 dòng lệnh:
 
 ```bash
-sqlcmd -S localhost -E -i db/hethongcanhbao.sql   # tạo database và các bảng
-sqlcmd -S localhost -E -i db/du_lieu_mau.sql      # nạp tài khoản demo + 11 môn
-sqlcmd -S localhost -E -I -i db/nang_cap_canh_bao.sql   # 5 bảng của hệ thống cảnh báo
+sqlcmd -S localhost -E -i db/hethongcanhbao.sql        # tạo database, bảng người dùng
+sqlcmd -S localhost -E -I -i db/nang_cap_canh_bao.sql  # 5 bảng của hệ thống cảnh báo
 ```
 
-Tài khoản demo: **demo@dlu.edu.vn** / **demo1234**. Hoặc bấm "Đăng ký" trên
-giao diện để tạo tài khoản trắng.
+Tạo tài khoản bằng tab "Đăng ký" trên giao diện.
 
 Mặc định kết nối tới SQL Server trên chính máy đang chạy, dùng xác thực
 Windows nên không cần mật khẩu. Muốn trỏ sang máy khác thì đặt biến môi
@@ -97,35 +90,32 @@ trường `HT_DB_SERVER`, hoặc `HT_DB_URL` nếu cần chuỗi kết nối ri�
 Trình duyệt sẽ tự mở tại <http://localhost:8501>. Nhấn `Ctrl+C` trong
 terminal để dừng.
 
-> **Lưu ý:** dùng `python -m streamlit run app.py`, không phải
-> `streamlit run app.py`. Nếu thư mục `Scripts` của Python không nằm trong
+> **Lưu ý:** dùng `python -m streamlit run giao_dien/app.py`, không phải
+> `streamlit run giao_dien/app.py`. Nếu thư mục `Scripts` của Python không nằm trong
 > biến môi trường PATH, gõ trực tiếp `streamlit` sẽ báo lỗi *command not
 > found*.
 
-Muốn đổi cổng: `python -m streamlit run app.py --server.port 8600`
+Muốn đổi cổng: `python -m streamlit run giao_dien/app.py --server.port 8600`
 
 ## Cấu trúc thư mục
 
 ```
-app.py                điểm vào ứng dụng, sidebar và điều hướng
-requirements.txt      thư viện cần cài
-.streamlit/           cấu hình giao diện Streamlit
-docs/SPEC.md          đặc tả quy tắc nghiệp vụ
-docs/mockups/         bản thiết kế gốc (không đưa lên git)
+giao_dien/            giao diện sinh viên Lighthouse (Streamlit, chỉ gọi API)
+  app.py              4 trang: Kết quả, Cập nhật, Tài khoản và email, Cách dự đoán
+  khach_api.py        gọi API qua HTTP
+  assets/             logo Lighthouse (SVG)
+api/main.py           FastAPI: các endpoint, chạy kèm tác vụ định kỳ
+dich_vu/              logic nghiệp vụ: tài khoản, dữ liệu, dự đoán, email, tác vụ
+ml/                   học máy: mô phỏng, đặc trưng, đánh giá, mô hình cuối, đọc cổng thông tin, gợi ý
 db/
-  hethongcanhbao.sql  tạo database và 6 bảng
-  du_lieu_mau.sql     tài khoản demo và 11 môn mẫu
-  truy_van_kiem_tra.sql  truy vấn xem/đối chiếu dữ liệu bằng tay
+  hethongcanhbao.sql  tạo database và bảng người dùng
+  nang_cap_canh_bao.sql  5 bảng của hệ thống cảnh báo
   ket_noi.py          engine SQLAlchemy dùng chung
-  repo.py             toàn bộ câu lệnh SQL của ứng dụng
+  repo_canh_bao.py    câu lệnh SQL của hệ thống
   bao_mat.py          băm và kiểm tra mật khẩu
-ui/
-  tokens.py           màu và kích thước lấy từ mockup
-  styles.py           CSS toàn cục cho widget Streamlit
-  blocks.py           khối HTML dùng chung (thẻ chỉ số, bảng, nhãn)
-  rules.py            quy tắc tính điểm, GPA, quy đổi thang
-  phien.py            trạng thái đăng nhập, nạp dữ liệu từ CSDL
-  data.py             cấu hình hiển thị và số liệu còn tạm cố định
-  screens/            bốn màn hình của ứng dụng
+ui/                   khung giao diện theo mockup (màu, CSS, khối dùng chung, logo DLU)
+config/moc_hoc_ky.json  ngày nhắc cập nhật theo học kỳ
+thu_nghiem.py         công cụ kiểm thử mô hình, không cần đăng nhập
+models/, results/     mô hình đã train (không đưa lên git), kết quả so sánh
+docs/SPEC.md          đặc tả quy tắc nghiệp vụ và thiết kế
 ```
-
