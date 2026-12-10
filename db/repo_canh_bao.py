@@ -369,11 +369,11 @@ def luu_du_doan(lan_cap_nhat_id: int, ket_qua: list[dict]) -> list[int]:
             ids.append(cn.execute(text("""
                 INSERT INTO dbo.du_doan
                     (lan_cap_nhat_id, muc_tieu, mon_dang_hoc_id, cho_thu_tu, cho_ten, diem_nguy_co,
-                     nguong, bao_dong, muc_nguy_co, ly_do_json, goi_y_json, ghi_chu, phuong_phap,
+                     nguong, bao_dong, muc_nguy_co, ly_do_json, goi_y_json, dong_gop_json, ghi_chu, phuong_phap,
                      phien_ban_mo_hinh, thoi_diem)
                 OUTPUT INSERTED.id
                 VALUES (:lcn, :muc_tieu, :mon, :cho_thu_tu, :cho_ten, :diem, :nguong, :bao_dong,
-                        :muc, :ly_do, :goi_y, :ghi_chu, :pp, :pb, :td)
+                        :muc, :ly_do, :goi_y, :dong_gop, :ghi_chu, :pp, :pb, :td)
             """), {
                 "lcn": lan_cap_nhat_id, "muc_tieu": kq["muc_tieu"],
                 "mon": mon_id.get(stt) if kq["muc_tieu"] == "truot_mon" else None,
@@ -382,6 +382,7 @@ def luu_du_doan(lan_cap_nhat_id: int, ket_qua: list[dict]) -> list[int]:
                 "bao_dong": int(bool(kq["bao_dong"])), "muc": kq["muc_nguy_co"],
                 "ly_do": json.dumps(list(kq.get("ly_do") or []), ensure_ascii=False),
                 "goi_y": json.dumps(list(kq.get("goi_y") or []), ensure_ascii=False),
+                "dong_gop": json.dumps(list(kq.get("dong_gop") or []), ensure_ascii=False),
                 "ghi_chu": _gia_tri(kq.get("ghi_chu")) or None,
                 "pp": kq["phuong_phap"], "pb": kq["phien_ban_mo_hinh"], "td": thoi_diem,
             }).scalar_one())
@@ -391,7 +392,8 @@ def luu_du_doan(lan_cap_nhat_id: int, ket_qua: list[dict]) -> list[int]:
 _CHON_DU_DOAN = """
     SELECT d.id, d.lan_cap_nhat_id, d.muc_tieu, m.stt AS stt_mon, m.ten_mon, m.so_tc,
            d.cho_thu_tu, d.cho_ten, d.diem_nguy_co, d.nguong, d.bao_dong, d.muc_nguy_co,
-           d.ly_do_json, d.goi_y_json, d.ghi_chu, d.phuong_phap, d.phien_ban_mo_hinh, d.thoi_diem
+           d.ly_do_json, d.goi_y_json, d.dong_gop_json, d.ghi_chu, d.phuong_phap, d.phien_ban_mo_hinh,
+           d.thoi_diem
     FROM dbo.du_doan d
     JOIN dbo.lan_cap_nhat l ON l.id = d.lan_cap_nhat_id
     LEFT JOIN dbo.mon_dang_hoc m ON m.id = d.mon_dang_hoc_id
@@ -401,6 +403,7 @@ _CHON_DU_DOAN = """
 def _dong_du_doan(r) -> dict:
     d = dict(r)
     d["ly_do"], d["goi_y"] = _json(d.pop("ly_do_json")), _json(d.pop("goi_y_json"))
+    d["dong_gop"] = _json(d.pop("dong_gop_json"))
     d["bao_dong"] = bool(d["bao_dong"])
     for c in ("diem_nguy_co", "nguong", "so_tc"):
         d[c] = _so(d[c])

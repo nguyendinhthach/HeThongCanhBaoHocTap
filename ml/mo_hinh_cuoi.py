@@ -148,7 +148,11 @@ def du_doan(duong_dan, muc_tieu, thu_muc=THU_MUC_MO_HINH, so_ly_do=3, du_lieu=No
     ket_qua["xac_suat"] = xac_suat.round(4)
     ket_qua["bao_dong"] = xac_suat >= goi["nguong"]
     ly_do = giai_thich.ly_do(goi["mo_hinh"], X, so_ly_do) if len(X) else []
-    ket_qua["ly_do"] = [ld if bd else [] for ld, bd in zip(ly_do, ket_qua["bao_dong"])]
+    # Lý do khi nguy cơ từ trung bình trở lên (>= TI_LE_TRUNG_BINH × ngưỡng); mức thấp thì không
+    co_ly_do = xac_suat >= TI_LE_TRUNG_BINH * goi["nguong"]
+    ket_qua["ly_do"] = [ld if co else [] for ld, co in zip(ly_do, co_ly_do)]
+    # Đóng góp SHAP cho MỌI mức nguy cơ (giao diện "Mô hình đánh giá"); ly_do vẫn chỉ khi báo động
+    ket_qua["dong_gop"] = giai_thich.dong_gop(goi["mo_hinh"], X) if len(X) else []
     ket_qua["ghi_chu"] = ""
 
     if muc_tieu == "truot_mon":
@@ -158,6 +162,7 @@ def du_doan(duong_dan, muc_tieu, thu_muc=THU_MUC_MO_HINH, so_ly_do=3, du_lieu=No
         ket_qua.loc[chua_co, "xac_suat"] = np.nan
         ket_qua.loc[chua_co, "bao_dong"] = False
         ket_qua.loc[chua_co, "ly_do"] = pd.Series([[]] * int(chua_co.sum()), index=ket_qua.index[chua_co])
+        ket_qua.loc[chua_co, "dong_gop"] = pd.Series([[]] * int(chua_co.sum()), index=ket_qua.index[chua_co])
         ket_qua.loc[chua_co, "ghi_chu"] = "Chưa có điểm giữa kỳ hoặc tỉ trọng nên chưa dự đoán"
 
     # Ghi rõ dự đoán CHO học kỳ nào và DỰA TRÊN học kỳ nào: cảnh báo / thôi học

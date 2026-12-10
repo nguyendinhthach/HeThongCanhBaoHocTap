@@ -99,6 +99,22 @@ def goi_y_hoc_ky(bang_hoc_ky, tc_ky_toi=None):
         return []
     goi_y = []
 
+    # Mức vắng / học phí sinh viên khai cho học kỳ gần nhất (không bắt buộc). Điều 14.7:
+    # vắng quá 20% giờ lý thuyết hoặc chưa đóng đủ học phí thì bị cấm thi -> nhắc trước tiên.
+    hoc_phi, vang = cuoi.get("hoc_phi"), cuoi.get("muc_vang")
+    if hoc_phi == form.HOC_PHI[2]:
+        goi_y.append("Chưa đóng đủ học phí thuộc diện không được dự thi (QĐ 600, Điều 14.7): "
+                     "cần hoàn tất học phí trước kỳ thi.")
+    elif hoc_phi == form.HOC_PHI[1]:
+        goi_y.append("Học phí đã đóng trễ hạn: nên đóng đúng hạn, vì chưa đóng đủ học phí khi thi "
+                     "là bị cấm thi (Điều 14.7).")
+    if vang == form.MUC_VANG[3]:
+        goi_y.append("Học kỳ vừa rồi vắng trên 20% số buổi: vắng quá 20% giờ lý thuyết của một môn "
+                     "là bị cấm thi môn đó (Điều 14.7), điểm môn tính 0. Kỳ này cần đi học đầy đủ.")
+    elif vang == form.MUC_VANG[2]:
+        goi_y.append("Học kỳ vừa rồi vắng 10–20% số buổi, đã gần mức bị cấm thi (quá 20% giờ lý thuyết): "
+                     "nên hạn chế vắng.")
+
     lien_tiep = 0 if pd.isna(cuoi["so_lan_canh_bao_lien_tiep"]) else int(cuoi["so_lan_canh_bao_lien_tiep"])
     if lien_tiep >= SO_LAN_CANH_BAO_THOI_HOC - 1:
         goi_y.append(f"Đã bị cảnh báo {lien_tiep} kỳ liên tiếp (tự xét theo quy chế): bị cảnh báo thêm "
@@ -113,9 +129,14 @@ def goi_y_hoc_ky(bang_hoc_ky, tc_ky_toi=None):
     nguong = NGUONG_DTB_TICH_LUY[trinh_do_nam(cuoi["tctl"] + tc)]
     can = (nguong * (cuoi["tctl"] + tc) - cuoi["dtb_tl"] * cuoi["tctl"]) / tc
     if cuoi["dtb_tl"] < nguong + 0.3 and can > 1:
-        goi_y.append(f"ĐTB tích luỹ {_so(round(cuoi['dtb_tl'], 2))} đang sát ngưỡng cảnh báo {_so(nguong)}: "
-                     f"kỳ tới (khoảng {_so(round(tc))} TC) cần ĐTB các môn đạt từ {_so(math.ceil(can * 10) / 10)} "
-                     "(thang 4) trở lên.")
+        vi_tri = "đang dưới" if cuoi["dtb_tl"] < nguong else "đang sát"
+        dau = f"ĐTB tích luỹ {_so(round(cuoi['dtb_tl'], 2))} {vi_tri} ngưỡng cảnh báo {_so(nguong)}: "
+        if can > 4:      # thang 4 tối đa là 4: một kỳ không đủ kéo lên
+            goi_y.append(dau + f"một học kỳ (khoảng {_so(round(tc))} TC) dù toàn điểm A cũng chưa kéo lên kịp; "
+                         "nên học cải thiện các môn điểm D và giảm tín chỉ nợ qua nhiều học kỳ.")
+        else:
+            goi_y.append(dau + f"kỳ tới (khoảng {_so(round(tc))} TC) cần ĐTB các môn đạt từ "
+                         f"{_so(math.ceil(can * 10) / 10)} (thang 4) trở lên.")
 
     no_tc = cuoi["tc_dang_ky"] - cuoi["tctl"]
     if no_tc > NO_TC_TOI_DA:

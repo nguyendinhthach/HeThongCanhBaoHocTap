@@ -477,6 +477,31 @@ def the_nguy_co(tieu_de, d):
         st.markdown("**Lý do chính**\n\n" + "\n".join(f"- {l}" for l in d["ly_do"]))
     if ghi_chu:
         b.note(ghi_chu)
+    mo_hinh_danh_gia(d)
+
+
+def so(x, chu_so=3):
+    return f"{x:.{chu_so}f}".replace(".", ",")
+
+
+def mo_hinh_danh_gia(d, tieu_de="Mô hình đánh giá"):
+    """Khung gập: phương pháp, điểm nguy cơ so với ngưỡng và đóng góp SHAP của từng yếu tố,
+    cho thấy kết quả do mô hình học máy tính chứ không phải một điều kiện của quy chế."""
+    if not d.get("dong_gop") or d.get("diem_nguy_co") is None:
+        return
+    with st.expander(tieu_de):
+        st.markdown(
+            f"**{d['phuong_phap']}** cho điểm nguy cơ **{so(d['diem_nguy_co'])}**, "
+            f"ngưỡng báo động **{so(d['nguong'])}** (nguy cơ trung bình từ {so(d['nguong'] / 2)}).")
+        st.dataframe(pd.DataFrame({
+            "Yếu tố": [x["ten"] for x in d["dong_gop"]],
+            "Giá trị": [x["gia_tri"] for x in d["dong_gop"]],
+            "Đóng góp (SHAP)": [("+" if x["shap"] > 0 else "−") + so(abs(x["shap"])) for x in d["dong_gop"]],
+            "Tác động": ["làm tăng nguy cơ" if x["shap"] > 0 else "làm giảm nguy cơ" for x in d["dong_gop"]],
+        }), hide_index=True, width="stretch")
+        b.note("Mỗi yếu tố đẩy điểm nguy cơ lên (+) hoặc xuống (−); mô hình cộng các đóng góp này "
+               "lại thành điểm nguy cơ rồi so với ngưỡng. Đóng góp tính bằng SHAP trên chính mô hình đã "
+               "huấn luyện, không phải điều kiện cố định của quy chế.")
 
 
 def bieu_do_xu_huong(bang_hoc_ky):
@@ -531,8 +556,15 @@ def trang_ket_qua():
                         else TEN_MUC[m["muc_nguy_co"]] for m in kq["truot_mon"]],
             "Lý do chính": ["; ".join(m["ly_do"]) if m["muc_nguy_co"] != "thap" else ""
                             for m in kq["truot_mon"]],
-            "Gợi ý": [" ".join(m["goi_y"]) for m in kq["truot_mon"]],
         }), hide_index=True, width="stretch")
+        # Gợi ý thường dài: hiện thành danh sách dưới bảng thay vì một cột bị cắt chữ
+        for m in kq["truot_mon"]:
+            mo_hinh_danh_gia(m, f"Mô hình đánh giá: {m['ten_mon']}")
+        co_goi_y = [m for m in kq["truot_mon"] if m["goi_y"]]
+        if co_goi_y:
+            st.markdown("**Gợi ý cho từng môn**\n\n" + "\n".join(
+                f"- **{m['ten_mon']}** ({TEN_MUC[m['muc_nguy_co']].lower()}): {' '.join(m['goi_y'])}"
+                for m in co_goi_y))
         chua = sum(m["muc_nguy_co"] == "chua_du_doan" for m in kq["truot_mon"])
         if chua:
             b.note(f"{chua} môn chưa có điểm giữa kỳ nên chưa dự đoán được. Có điểm rồi thì nhập thêm, "
@@ -547,8 +579,8 @@ def trang_ket_qua():
         st.markdown("\n".join(f"- {g}" for g in cb["goi_y"]))
     else:
         st.write("Chưa có điều gì cần lưu ý thêm cho học kỳ tới.")
-    b.note("Gợi ý tính theo số liệu bạn đã cập nhật và quy chế QĐ 600; gợi ý cho từng môn nằm ở bảng "
-           "Trượt từng môn.")
+    b.note("Gợi ý tính theo số liệu bạn đã cập nhật và quy chế QĐ 600; gợi ý cho từng môn nằm ngay dưới "
+           "bảng Trượt từng môn.")
 
     du_lieu = goi(api.du_lieu_moi_nhat, token)
     if du_lieu and du_lieu["bang_hoc_ky"]:

@@ -106,6 +106,28 @@ def _dinh_dang(gia_tri):
     return f"{gia_tri:g}" if float(gia_tri) != int(gia_tri) else f"{int(gia_tri)}"
 
 
+def dong_gop(mo_hinh, X, so_yeu_to=8):
+    """Với từng dòng X: tối đa `so_yeu_to` yếu tố ảnh hưởng mạnh nhất (theo |SHAP|),
+    cả làm TĂNG (shap > 0) lẫn làm GIẢM nguy cơ, dạng
+    [{"ten", "gia_tri", "shap"}]. Bỏ ô trống và cột "_thieu" như ly_do().
+
+    Khác ly_do(): có số đóng góp và có cả yếu tố giảm, để người xem thấy điểm nguy
+    cơ là do mô hình cộng các đóng góp lại, không phải một điều kiện if-else.
+    SHAP của Random Forest tính trên thang xác suất, của LightGBM trên thang
+    log-odds: so sánh trong cùng một dự đoán, không so giữa hai mô hình.
+    """
+    shap_values = gia_tri_shap(mo_hinh, X)
+    cot_thieu = np.array([c.endswith("_thieu") for c in X.columns])
+    ket_qua = []
+    for i, dong in enumerate(shap_values):
+        gia_tri = X.iloc[i].to_numpy(dtype=float)
+        hop_le = ~cot_thieu & ~np.isnan(gia_tri) & (dong != 0)
+        thu_tu = [j for j in np.argsort(-np.abs(dong)) if hop_le[j]][:so_yeu_to]
+        ket_qua.append([{"ten": ten_dac_trung(X.columns[j]), "gia_tri": _dinh_dang(gia_tri[j]),
+                         "shap": round(float(dong[j]), 4)} for j in thu_tu])
+    return ket_qua
+
+
 def ly_do(mo_hinh, X, so_ly_do=3):
     """Tối đa `so_ly_do` đặc trưng làm TĂNG nguy cơ nhiều nhất, cho từng dòng X.
 

@@ -9,6 +9,7 @@ các API còn lại gửi kèm header "Authorization: Bearer <token>".
 """
 
 from contextlib import asynccontextmanager
+from datetime import datetime
 from typing import Literal
 
 from fastapi import Depends, FastAPI, Request
@@ -25,10 +26,20 @@ from dich_vu import LoiNghiepVu, du_doan, du_lieu, tai_khoan, tac_vu_canh_bao, t
 async def vong_doi(app: FastAPI):
     scheduler = tac_vu_canh_bao.tao_scheduler()
     scheduler.start()
+    app.state.scheduler = scheduler
     try:
         yield
     finally:
         scheduler.shutdown(wait=True)
+
+
+def gui_email_ngay():
+    """Cho tác vụ gửi hàng đợi chạy ngay thay vì chờ tới lượt 5 phút. Dùng đúng
+    job đó (max_instances=1) nên không có hai lượt gửi cùng lúc, không gửi trùng."""
+    scheduler = getattr(app.state, "scheduler", None)
+    job = scheduler.get_job("gui_hang_doi_email") if scheduler else None
+    if job is not None:
+        job.modify(next_run_time=datetime.now(scheduler.timezone))
 
 
 app = FastAPI(title="Hệ thống cảnh báo sớm nguy cơ học tập", version="0.1.0", lifespan=vong_doi)
@@ -151,8 +162,12 @@ def du_lieu_moi_nhat(user_id: int = Depends(nguoi_dung)):
 # --- Dự đoán --------------------------------------------------------------------
 @app.post("/du-doan", tags=["Dự đoán"])
 def chay_du_doan(user_id: int = Depends(nguoi_dung)):
-    """Dự đoán trên lần cập nhật mới nhất, lưu, xếp email cảnh báo nếu cần."""
-    return du_doan.chay(user_id)
+    """Dự đoán trên lần cập nhật mới nhất, lưu, xếp email cảnh báo nếu cần
+    (có email cảnh báo thì gửi ngay, không chờ lượt gửi hàng đợi kế tiếp)."""
+    ket_qua = du_doan.chay(user_id)
+    if ket_qua.get("email_canh_bao"):
+        gui_email_ngay()
+    return ket_qua
 
 
 @app.get("/ket-qua/moi-nhat", tags=["Dự đoán"])

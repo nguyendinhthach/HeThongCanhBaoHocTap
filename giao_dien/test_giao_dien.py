@@ -51,6 +51,11 @@ def o_nhap(at, key):
     return at.text_input(key=key)
 
 
+def bang(at, cot):
+    """Bảng đầu tiên trên trang có cột `cot` (trang Kết quả có nhiều bảng)."""
+    return next(d.value for d in at.dataframe if cot in d.value.columns)
+
+
 def chu(at):
     """Toàn bộ chữ markdown trên trang (tiêu đề page_title / section_title là markdown HTML)."""
     return "\n".join(m.value for m in at.markdown)
@@ -139,7 +144,7 @@ def test_doc_kiem_tra_luu_va_du_doan():
     assert "Đã lưu và dự đoán" in at.success[0].value
     assert any("Nguy cơ thấp" in s.value for s in at.success)
     assert any("Chưa thể xảy ra" in i.value for i in at.info)        # thôi học
-    assert len(at.dataframe[0].value) == 6                              # bảng trượt từng môn
+    assert len(bang(at, "Kết quả")) == 6                              # bảng trượt từng môn
 
 
 def test_doc_van_ban_sai_bao_loi():
@@ -156,6 +161,12 @@ def test_nguy_co_cao_hien_ly_do_va_xep_email():
     assert "sẽ gửi email cảnh báo" in at.success[0].value
     assert "Nguy cơ cao" in at.error[0].value
     assert "Lý do chính" in chu(at)
+    # Khung "Mô hình đánh giá": phương pháp, điểm nguy cơ / ngưỡng, bảng đóng góp SHAP có tăng và giảm
+    assert at.expander[0].label == "Mô hình đánh giá"
+    assert "Random Forest" in chu(at) and "ngưỡng báo động" in chu(at)
+    bang_dg = bang(at, "Đóng góp (SHAP)")
+    assert list(bang_dg.columns) == ["Yếu tố", "Giá trị", "Đóng góp (SHAP)", "Tác động"] and len(bang_dg) > 3
+    assert "làm tăng nguy cơ" in set(bang_dg["Tác động"])
     den_trang(at, "account")
     assert "Cảnh báo nguy cơ" in list(at.dataframe[0].value["Loại"])
 
@@ -168,16 +179,18 @@ def test_nguy_co_cao_hien_ly_do_va_xep_email():
 def test_cap_nhat_nhanh_diem_giua_ky_tu_trang_ket_qua():
     at = doc_van_ban(dang_ky("gd_nhanh"))
     bam(at, "Lưu và xem dự đoán")
-    assert list(at.dataframe[0].value["Kết quả"]).count("Nguy cơ thấp") == 0     # 6 môn chưa có GK
+    assert list(bang(at, "Kết quả")["Kết quả"]).count("Nguy cơ thấp") == 0     # 6 môn chưa có GK
     bam(at, key="btn_nhap_gk")
     assert "Cập nhật nhanh điểm giữa kỳ" in chu(at) and "Kiểm tra dữ liệu đã đọc" not in chu(at)
     assert len(at.session_state["xem"]["hoc_ky"]) == 6                            # học kỳ giữ nguyên
     # Như nhập vào bảng môn: môn đầu có điểm giữa kỳ thấp
     at.session_state["xem"]["mon"][0].update(diem_gk=2.0, ti_trong_gk=0.5)
     bam(at, "Lưu và xem dự đoán")
-    ket_qua = list(at.dataframe[0].value["Kết quả"])
+    ket_qua = list(bang(at, "Kết quả")["Kết quả"])
     assert ket_qua[0] in ("Nguy cơ cao", "Nguy cơ trung bình", "Nguy cơ thấp")
     assert ket_qua[1].startswith("Chưa có điểm giữa kỳ")
+    # gợi ý của môn vừa nhập điểm giữa kỳ 2,0 (tỉ trọng 50%) hiện đủ chữ dưới bảng
+    assert "Gợi ý cho từng môn" in chu(at) and "6 điểm thi cuối kỳ để qua môn" in chu(at)
     assert "Các lần dự đoán trước" in chu(at)                                      # lưu bản mới
 
 

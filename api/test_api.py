@@ -88,6 +88,38 @@ def test_xoa_tai_khoan():
     assert kh.get("/ket-qua/moi-nhat", headers=dang_ky_va_dang_nhap("xoatk")).json() is None
 
 
+def test_email_canh_bao_duoc_gui_ngay():
+    """Có email cảnh báo thì cho job gửi hàng đợi chạy ngay; không có thì để nguyên lịch."""
+    class JobGia:
+        lan_doi = []
+        def modify(self, **kw):
+            self.lan_doi.append(kw)
+
+    class SchedulerGia:
+        timezone = None
+        def get_job(self, ma):
+            return JobGia() if ma == "gui_hang_doi_email" else None
+
+    app.state.scheduler = SchedulerGia()
+    try:
+        dau = dang_ky_va_dang_nhap("guingay")
+        luu_tu_van_ban(dau)
+        assert kh.post("/du-doan", headers=dau).json()["email_canh_bao"] is False
+        assert JobGia.lan_doi == []                                # nguy cơ thấp: không gửi gì
+        luu_tu_van_ban(dau, lam_kem)
+        assert kh.post("/du-doan", headers=dau).json()["email_canh_bao"] is True
+        assert len(JobGia.lan_doi) == 1 and "next_run_time" in JobGia.lan_doi[0]
+    finally:
+        del app.state.scheduler
+
+
+def test_khai_vang_va_hoc_phi_co_goi_y_cam_thi():
+    dau = dang_ky_va_dang_nhap("vanghocphi")
+    luu_tu_van_ban(dau, muc_vang="Trên 20%", hoc_phi="Chưa đóng đủ trong học kỳ")
+    goi = kh.post("/du-doan", headers=dau).json()["canh_bao"]["goi_y"]
+    assert any("Chưa đóng đủ học phí" in g for g in goi) and any("vắng trên 20%" in g for g in goi), goi
+
+
 def test_can_dang_nhap():
     for phuong_thuc, duong_dan in [("get", "/toi"), ("post", "/du-doan"), ("get", "/ket-qua/moi-nhat"),
                                    ("get", "/email/lich-su")]:
