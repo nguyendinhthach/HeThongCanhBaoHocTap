@@ -76,6 +76,23 @@ def test_dtb_tich_luy_sat_nguong():
     # cần g: (1,6 × 75 − 1,5 × 60) / 15 = 2,0
     ls = goi_y.goi_y_hoc_ky(bang((20, 1.6, 40, 40, 1.6), (20, 1.4, 60, 60, 1.5)), tc_ky_toi=15)
     assert any("từ 2 (thang 4)" in g and "ngưỡng cảnh báo 1,6" in g for g in ls), ls
+    assert any("đang dưới ngưỡng" in g for g in ls), ls          # 1,5 < 1,6: dưới, không phải "sát"
+
+
+def test_vang_va_hoc_phi_nhac_cam_thi_dau_tien():
+    hk = bang((20, 3.0, 20, 20, 3.0), (20, 3.0, 40, 40, 3.0))
+    hk.loc[hk.index[-1], ["muc_vang", "hoc_phi"]] = [form.MUC_VANG[3], form.HOC_PHI[2]]
+    ls = goi_y.goi_y_hoc_ky(hk)
+    assert "Chưa đóng đủ học phí" in ls[0] and "vắng trên 20%" in ls[1], ls     # học tốt vẫn nhắc cấm thi
+    hk.loc[hk.index[-1], ["muc_vang", "hoc_phi"]] = [form.MUC_VANG[0], form.HOC_PHI[0]]
+    assert goi_y.goi_y_hoc_ky(hk) == []                                          # đi học đủ, đóng đúng hạn
+
+
+def test_dtb_tich_luy_qua_thap_khong_doi_dtb_tren_4():
+    # ĐTB TL 1,2 với 98 TC, ngưỡng năm tư 1,8: cần trên 4 (thang 4) là không thể -> nói rõ, không ra số 5,4
+    ls = goi_y.goi_y_hoc_ky(bang((19, 2.6, 79, 79, 2.9), (19, 0.3, 98, 125, 1.2)), tc_ky_toi=16)
+    g = next(g for g in ls if "ngưỡng cảnh báo 1,8" in g)
+    assert "đang dưới" in g and "chưa kéo lên kịp" in g and "(thang 4) trở lên" not in g, g
 
 
 def test_no_tin_chi():
