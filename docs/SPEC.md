@@ -515,7 +515,7 @@ khi giao diện mới thay xong.
 | `lan_cap_nhat`     | một lần sinh viên đưa dữ liệu vào                   | `user_id, thoi_diem, nguon (cong_thong_tin / nhap_tay), nam_nhap_hoc, nganh, he_dao_tao`                                                                       |
 | `hoc_ky_tong_ket`  | một học kỳ đã có điểm, của một lần cập nhật         | `thu_tu, nam_bat_dau, hoc_ky, tc_dat_hk, dtb_hk, tctl, tc_dang_ky, dtb_tl, drl, muc_vang, hoc_phi`                                                             |
 | `mon_dang_hoc`     | một môn kỳ đang học                                 | `stt, ma_mon, ten_mon, so_tc, diem_gk, ti_trong_gk, vang_lt, vang_th`                                                                                          |
-| `du_doan`          | một kết quả: cảnh báo, thôi học, hoặc trượt một môn | `muc_tieu, mon_dang_hoc_id, cho_thu_tu, cho_ten, diem_nguy_co, nguong, bao_dong, muc_nguy_co, ly_do_json, goi_y_json, ghi_chu, phuong_phap, phien_ban_mo_hinh` |
+| `du_doan`          | một kết quả: cảnh báo, thôi học, hoặc trượt một môn | `muc_tieu, mon_dang_hoc_id, cho_thu_tu, cho_ten, diem_nguy_co, nguong, bao_dong, muc_nguy_co, ly_do_json, goi_y_json, dong_gop_json, ghi_chu, phuong_phap, phien_ban_mo_hinh` |
 | `email_da_gui`     | một email (đang chờ, đã gửi hoặc lỗi)               | `loai, moc, lan_nhac, du_doan_id, trang_thai, hen_gui, so_lan_thu, tieu_de, noi_dung, noi_dung_loi`                                                            |
 
 Quy ước:
@@ -526,6 +526,7 @@ Quy ước:
 - Cột học kỳ / môn trùng tên cột bảng trong `ml/` để đọc ra là đưa thẳng vào
   `dac_trung.chuan_bi_du_lieu()`. `muc_vang`, `hoc_phi`, `vang_lt`, `vang_th`
   lưu nguyên lựa chọn của form (`ml/doc_form.py`).
+- `dong_gop_json`: đóng góp SHAP `[{ten, gia_tri, shap}]` của tối đa 8 yếu tố (cả tăng lẫn giảm nguy cơ), có ở mọi mức; giao diện hiện trong khung "Mô hình đánh giá". `ly_do_json` có khi nguy cơ từ trung bình trở lên.
 - `muc_nguy_co` (`mo_hinh_cuoi.muc_nguy_co`): `cao` khi điểm ≥ ngưỡng F2
   (= `bao_dong`, gửi email); `trung_binh` khi điểm ≥ ½ ngưỡng (nên để ý, không
   gửi email); `thap` khi thấp hơn; `chua_du_doan` khi môn chưa có điểm hoặc tỉ
@@ -561,7 +562,7 @@ như hiện nay); các API còn lại gửi kèm `Authorization: Bearer <token>`
 
 | Tác vụ           | Lịch                | Làm gì                                                                                                                                                                                                                                       |
 | ---------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1. Gửi hàng đợi  | 5 phút / lần        | Gửi các dòng `email_da_gui` `cho_gui` có `hen_gui` trống hoặc đã đến hạn; thành công → `da_gui` + `thoi_diem_gui`; lỗi → tăng `so_lan_thu`, quá 3 lần → `loi` + `noi_dung_loi`                                                               |
+| 1. Gửi hàng đợi  | 5 phút / lần; chạy ngay khi POST /du-doan vừa xếp email cảnh báo | Gửi các dòng `email_da_gui` `cho_gui` có `hen_gui` trống hoặc đã đến hạn; thành công → `da_gui` + `thoi_diem_gui`; lỗi → tăng `so_lan_thu`, quá 3 lần → `loi` + `noi_dung_loi`                                                               |
 | 2. Nhắc định kỳ  | 7 giờ sáng mỗi ngày | Đọc `config/moc_hoc_ky.json`. Mỗi học kỳ **tối đa 5 email / người**: 3 lần nhắc điểm giữa kỳ từ `nhac_giua_ky` và 2 lần nhắc kết quả học kỳ từ `nhac_sau_thi`, các lần cách nhau 15 ngày, mỗi lần chỉ xếp trong 3 ngày đầu (chặn trùng bằng `UX_edg_moc`: `moc = "<học kỳ> giữa kỳ" / "<học kỳ> sau thi"`, `lan_nhac` = lần). Chỉ gửi cho `nhan_email = 1` **chưa nhập xong**: giữa kỳ là chưa đủ điểm giữa kỳ mọi môn (`nhac_giua_ky`), sau thi là chưa có tổng kết học kỳ đó (`nhac_cuoi_ky`) |
 | 3. Mô hình mới   | 2 giờ sáng mỗi ngày | Nếu thời điểm train trong `models/*.joblib` mới hơn `phien_ban_mo_hinh` của các dự đoán gần nhất: dự đoán lại lần cập nhật mới nhất của mọi sinh viên, lưu, xếp email cho ai **mới** có nguy cơ cao                                          |
 

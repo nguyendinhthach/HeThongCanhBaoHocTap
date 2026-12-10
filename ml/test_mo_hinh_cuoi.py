@@ -90,8 +90,12 @@ def test_du_doan_canh_bao_moi_sinh_vien_ky_gan_nhat():
     assert (kq["du_doan_cho_hk"] == kq["dua_tren_hk"] + 1).all()
     assert kq["xac_suat"].between(0, 1).all()
     assert (kq["bao_dong"] == (kq["xac_suat"] >= c["goi"]["canh_bao"]["nguong"] - 1e-4)).all()
-    # Lý do chỉ có khi báo động, tối đa 3, không có "Thiếu: ..."
-    assert all(ld == [] for ld in kq.loc[~kq["bao_dong"], "ly_do"])
+    # Lý do chỉ có khi nguy cơ từ trung bình trở lên, tối đa 3, không có "Thiếu: ..."
+    thap = kq["xac_suat"] < mo_hinh_cuoi.TI_LE_TRUNG_BINH * c["goi"]["canh_bao"]["nguong"] - 1e-4
+    assert all(ld == [] for ld in kq.loc[thap, "ly_do"])
+    # Đóng góp SHAP có ở MỌI dòng, cả yếu tố tăng lẫn giảm nguy cơ
+    assert all(0 < len(dg) <= 8 and {"ten", "gia_tri", "shap"} <= set(dg[0]) for dg in kq["dong_gop"])
+    assert any(x["shap"] < 0 for dg in kq["dong_gop"] for x in dg)
     assert all(len(ld) <= 3 and not any(l.startswith("Thiếu") for l in ld) for ld in kq["ly_do"])
 
 

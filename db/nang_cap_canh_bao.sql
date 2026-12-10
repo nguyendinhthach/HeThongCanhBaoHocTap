@@ -254,5 +254,13 @@ GO
    lan_cap_nhat).
    ============================================================================ */
 
+/* --- Bổ sung 12/2026: đóng góp SHAP của từng yếu tố vào điểm nguy cơ ----------
+   List {"ten", "gia_tri", "shap"} cho MỌI mức nguy cơ (không chỉ khi báo động),
+   để giao diện cho thấy kết quả là do mô hình tính, kèm yếu tố tăng / giảm.   */
+IF COL_LENGTH('dbo.du_doan', 'dong_gop_json') IS NULL
+    ALTER TABLE dbo.du_doan ADD dong_gop_json NVARCHAR(MAX) NULL
+        CONSTRAINT CK_dd_dong_gop_json CHECK (dong_gop_json IS NULL OR ISJSON(dong_gop_json) = 1);
+GO
+
 PRINT N'Đã nâng cấp HT_CANHBAOHOCTAP cho hệ thống cảnh báo sớm.';
 GO
