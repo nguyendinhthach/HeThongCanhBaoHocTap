@@ -73,6 +73,27 @@ def test_khong_ro_thong_tin_ky_sau():
     pd.testing.assert_frame_equal(a.loc[[1, 2], dt.COT_DAC_TRUNG], b.loc[[1, 2], dt.COT_DAC_TRUNG])
 
 
+def _bang_mon(**kw):
+    with tempfile.TemporaryDirectory() as t:
+        _ghi(t, **kw)
+        return dt.bang_mon(t).set_index("ky")
+
+
+def test_bang_mon():
+    b = _bang_mon()
+    # bỏ kỳ đầu (chưa có lịch sử) và kỳ hè; kỳ 2 có môn C, kỳ 3 có môn D
+    assert list(b["mon"]) == ["c", "d"] and list(b["truot"]) == [0, 0]
+    assert b.loc[2, "dtb_hk"] == 1.0 and b.loc[3, "dtb_hk"] == 3.0
+    # môn mới: tỉ lệ trượt chung của các kỳ trước (kỳ 1: trượt 1/2 môn)
+    assert b.loc[2, "ti_le_truot_mon"] == 0.5
+
+
+def test_bang_mon_khong_ro_ket_qua_cua_chinh_ky_do():
+    a, b = _bang_mon(), _bang_mon(mon_ky_3_truot=True)
+    assert b.loc[3, "truot"] == 1
+    pd.testing.assert_frame_equal(a[dt.COT_MON], b[dt.COT_MON])
+
+
 def test_bootstrap_khop_sklearn():
     rng = np.random.default_rng(0)
     y, p = rng.integers(0, 2, 60), rng.integers(0, 6, 60) / 5      # nhiều điểm bằng nhau
@@ -97,8 +118,8 @@ def _bang_gia(n=300, dao_chieu=False):
 def test_mo_hinh_api_train_luu_du_doan():
     b = _bang_gia()
     with tempfile.TemporaryDirectory() as t:
-        mo_hinh_api.huan_luyen(b, t)
-        goi = mo_hinh_api.tai(t)
+        mo_hinh_api.huan_luyen(b, "canh_bao", t)
+        goi = mo_hinh_api.tai("canh_bao", t)
     kq = mo_hinh_api.du_doan(b, goi)
     assert (kq["du_doan_cho_ky"] == 5).all()
     assert ((kq["xac_suat"] >= goi["nguong"]) == (kq["muc"] == "cao")).mean() > 0.99   # lệch do làm tròn
@@ -106,10 +127,26 @@ def test_mo_hinh_api_train_luu_du_doan():
     assert kq.loc[kq["muc"] == "thap", "ly_do"].map(len).max() == 0
 
 
+def test_truot_mon_mon_moi_thi_khong_du_doan():
+    chieu, n = mo_hinh_api.MUC_TIEU["truot_mon"]["chieu"], 2000
+    z = np.random.default_rng(2).normal(size=(n, len(chieu)))
+    b = pd.DataFrame(z, columns=list(chieu))
+    nguy_co = z @ np.array(list(chieu.values()))       # mọi đặc trưng tác động như nhau, đúng chiều
+    b = b.assign(StudentID=[f"2246A{i:04}" for i in range(n)], ky=4, ten_mon="A", so_luot_truoc=50,
+                 truot=(nguy_co > 3).astype(float))
+    with tempfile.TemporaryDirectory() as t:
+        goi = mo_hinh_api.huan_luyen(b, "truot_mon", t)
+    kq = mo_hinh_api.du_doan(b.assign(so_luot_truoc=[0] + [50] * (len(b) - 1)), goi)
+    assert (kq["du_doan_cho_ky"] == 4).all()
+    assert kq.iloc[0]["muc"] == "chua_du_doan" and np.isnan(kq.iloc[0]["xac_suat"])
+    assert kq.iloc[0]["ly_do"] == [] and kq.iloc[0]["dong_gop"] == []
+    assert kq.iloc[1:]["xac_suat"].notna().all()
+
+
 def test_he_so_nguoc_chieu_thi_khong_luu():
     with tempfile.TemporaryDirectory() as t:
         try:
-            mo_hinh_api.huan_luyen(_bang_gia(dao_chieu=True), t)
+            mo_hinh_api.huan_luyen(_bang_gia(dao_chieu=True), "canh_bao", t)
         except ValueError as loi:
             assert "ngược chiều" in str(loi)
         else:
@@ -119,7 +156,7 @@ def test_he_so_nguoc_chieu_thi_khong_luu():
 
 def test_dong_gop_cong_lai_bang_log_odds():
     b = _bang_gia()
-    X, y = b[mo_hinh_api.COT], b["canh_bao_ky_sau"].astype(int)
+    X, y = b[list(mo_hinh_api.MUC_TIEU["canh_bao"]["chieu"])], b["canh_bao_ky_sau"].astype(int)
     m = logistic_regression.tao_mo_hinh(C=0.1).fit(X, y)
     tong = giai_thich.gia_tri_shap(m, X).sum(axis=1) + m[-1].intercept_[0]
     assert np.allclose(tong, m.decision_function(X))

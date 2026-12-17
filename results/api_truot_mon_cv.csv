@@ -1,0 +1,10 @@
+﻿phuong_phap,pr_auc_cv,lech_giua_cac_lan
+"Luật: đã trượt môn này hoặc ĐTB < 1,5",0.1778,
+Chỉ nhìn tỉ lệ trượt của môn,0.1344,
+Chỉ nhìn ĐTB học kỳ,0.2761,
+Logistic Regression,0.3389,
+Decision Tree,0.2848,
+SVM,0.3382,
+XGBoost,0.3433,
+Random Forest,0.3328,
+LightGBM,0.3263,

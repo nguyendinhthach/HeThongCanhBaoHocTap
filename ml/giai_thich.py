@@ -69,6 +69,9 @@ TEN_DAC_TRUNG = {
     # Dữ liệu API (mo_hinh_api.py)
     "tc_hk": "Tín chỉ đăng ký trong học kỳ",
     "so_lan_truot_tong": "Số lần trượt môn từ đầu khoá",
+    "tc_ky_nay": "Tín chỉ đăng ký kỳ này",
+    "ti_le_truot_mon": "Tỉ lệ trượt của môn ở các kỳ trước",
+    "so_lan_da_truot_mon": "Số lần đã trượt môn này",
 }
 
 

@@ -1,6 +1,6 @@
 """
-Đặc trưng và nhãn "bị cảnh báo học vụ kỳ sau" từ dữ liệu API (data/api/, do
-tai_api.py tải về).
+Đặc trưng và nhãn từ dữ liệu API (data/api/, do tai_api.py tải về), cho hai
+mục tiêu: "bị cảnh báo học vụ kỳ sau" (phần dưới đây) và "trượt môn" (bang_mon()).
 
 Mỗi dòng = một sinh viên tại thời điểm vừa xong học kỳ k (HK1 hoặc HK2) và
 chưa vào học kỳ k+1:
@@ -47,6 +47,16 @@ COT_DAC_TRUNG = [
     "so_quyet_dinh_truoc",  # số quyết định cảnh báo của các kỳ trước k
 ]
 
+COT_MON = [
+    # sinh viên, tính đến hết học kỳ chính gần nhất đã xong
+    "dtb_hk", "dtb_tl", "no_tc", "so_lan_truot_tong", "drl",
+    "tc_ky_nay",            # tổng TC đăng ký trong kỳ đang xét
+    # môn học
+    "so_tc", "ti_le_truot_mon", "so_lan_da_truot_mon",
+]
+# Môn ít lượt học thì kéo tỉ lệ trượt về mức chung, như thể có thêm từng này lượt
+SO_LUOT_LAM_MUOT = 20
+
 _MAU_KY_XET = re.compile(r"HK\s*(II|I|1|2|01|02)\b.*?(\d{4})\s*-\s*\d{4}")
 
 
@@ -78,9 +88,10 @@ def doc_canh_bao(quyet_dinh):
     return c[["StudentID"]].assign(ky=ky).drop_duplicates().reset_index(drop=True)
 
 
-def chuan_bi_mon(diem_mon):
-    """Các môn có tính điểm trung bình: bỏ GDTC/GDQP (*), môn 0 TC, môn chưa có điểm."""
-    m = diem_mon[diem_mon["DiemTK_Chu"].notna() & (diem_mon["Credits"] > 0)
+def chuan_bi_mon(diem_mon, da_co_diem=True):
+    """Các môn có tính điểm trung bình: bỏ GDTC/GDQP (*), môn 0 TC, môn chưa có
+    điểm (da_co_diem=False thì ngược lại: chỉ lấy môn chưa có điểm)."""
+    m = diem_mon[(diem_mon["DiemTK_Chu"].notna() == da_co_diem) & (diem_mon["Credits"] > 0)
                  & ~diem_mon["NotComputeAverageScore"].astype(bool)].copy()
     # không ghi học kỳ = môn được công nhận / chuyển điểm: coi như có từ trước (0)
     m["t"] = [0 if pd.isna(h) else so_ky(n, h) for n, h in zip(m["YearStudy"], m["TermID"])]
@@ -152,6 +163,53 @@ def tao_du_lieu(bang=None):
             b["StudentID"], b["ky"] + 1)
 
 
+def bang_mon(thu_muc=THU_MUC_API, bang_hk=None):
+    """Mỗi (sinh viên, môn, học kỳ chính) một dòng: COT_MON + StudentID, mon,
+    ten_mon, ky, so_luot_truoc (số lượt đã học môn này ở các kỳ trước), truot (NaN với các môn của kỳ đang học, chưa có điểm).
+
+    X chỉ gồm thông tin có trước khi học kỳ bắt đầu: tỉ lệ trượt của môn tính
+    từ các kỳ TRƯỚC, không dùng kết quả của chính kỳ đó. Bỏ học kỳ đầu tiên của
+    mỗi sinh viên vì chưa có lịch sử học tập.
+    """
+    diem_mon = pd.read_csv(os.path.join(thu_muc, "diem_mon.csv"))
+    bang_hk = bang_dac_trung(thu_muc) if bang_hk is None else bang_hk
+    da_hoc, chua = chuan_bi_mon(diem_mon), chuan_bi_mon(diem_mon, da_co_diem=False)
+    dang_hoc = chua[chua["t"] == bang_hk["ky"].max() + 1].assign(truot=np.nan)
+    m = pd.concat([da_hoc, dang_hoc], ignore_index=True)
+    m = m[(m["t"] >= 1) & (m["t"] % 1 == 0)].drop_duplicates(["StudentID", "mon", "t"], keep="last")
+    m["truot"] = m["truot"].astype(float)
+    m["tc_ky_nay"] = m.groupby(["StudentID", "t"])["Credits"].transform("sum")
+
+    cac_ky = []
+    for t, trong_ky in m.groupby("t"):
+        truoc = da_hoc[da_hoc["t"] < t]
+        if truoc.empty:
+            continue
+        theo_mon = truoc.groupby("mon")["truot"].agg(["sum", "size"])
+        ti_le = ((theo_mon["sum"] + SO_LUOT_LAM_MUOT * truoc["truot"].mean())
+                 / (theo_mon["size"] + SO_LUOT_LAM_MUOT))
+        da_truot = truoc[truoc["truot"]].groupby(["StudentID", "mon"]).size().rename("so_lan_da_truot_mon")
+        # học kỳ chính gần nhất đã học xong trước kỳ t
+        lich_su = (bang_hk[bang_hk["ky"] < t].sort_values("ky").drop_duplicates("StudentID", keep="last")
+                   [["StudentID", "dtb_hk", "dtb_tl", "no_tc", "so_lan_truot_tong", "drl"]])
+        k = trong_ky.merge(lich_su, on="StudentID").join(da_truot, on=["StudentID", "mon"])
+        k["ti_le_truot_mon"] = k["mon"].map(ti_le).fillna(truoc["truot"].mean())
+        k["so_luot_truoc"] = k["mon"].map(theo_mon["size"]).fillna(0).astype(int)
+        cac_ky.append(k)
+    b = pd.concat(cac_ky, ignore_index=True)
+    b["so_lan_da_truot_mon"] = b["so_lan_da_truot_mon"].fillna(0)
+    b["ky"] = b["t"].astype(int)
+    b["ten_mon"] = b["CurriculumName"].str.replace(r"<[^>]+>|\*", "", regex=True).str.strip()
+    return b.rename(columns={"Credits": "so_tc"})[["StudentID", "mon", "ten_mon", "ky", "so_luot_truoc", *COT_MON, "truot"]]
+
+
+def tao_du_lieu_mon(bang=None):
+    """(X, y, nhom, ky) của các môn đã có kết quả."""
+    bang = bang_mon() if bang is None else bang
+    b = bang[bang["truot"].notna()].reset_index(drop=True)
+    return b[COT_MON].astype(float), b["truot"].astype(int), b["StudentID"], b["ky"]
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     bang = bang_dac_trung()
@@ -161,6 +219,13 @@ def main():
     print("\nLuật QĐ 600 áp lên điểm tính lại, so với quyết định thật của cùng kỳ:")
     print(pd.crosstab(bang["pham_luat"], bang["canh_bao_ky_nay"]).to_string())
     print("\nÔ trống:", X.isna().sum()[lambda s: s > 0].to_dict())
+    print(X.groupby(y).mean().T.round(2).to_string())
+
+    bang_m = bang_mon(bang_hk=bang)
+    X, y, nhom, ky = tao_du_lieu_mon(bang_m)
+    print(f"\nTRƯỢT MÔN: {len(X)} lượt học, {y.sum()} trượt ({y.mean():.1%}), {nhom.nunique()} sinh viên; "
+          f"{int(bang_m['truot'].isna().sum())} môn đang học")
+    print(pd.DataFrame({"ky": ky, "y": y}).groupby("ky")["y"].agg(["size", "sum"]).T.to_string())
     print(X.groupby(y).mean().T.round(2).to_string())
 
 
