@@ -9,6 +9,7 @@ import os
 import sys
 import tempfile
 import traceback
+from unittest.mock import patch
 
 THU_MUC_GOC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [THU_MUC_GOC, os.path.join(THU_MUC_GOC, "ml")]
@@ -25,7 +26,7 @@ from sqlalchemy import text
 from api.main import app
 from db import ket_noi, repo_sinh_vien
 from db import repo_canh_bao as repo
-from dich_vu import cau_hinh, dong_bo, hoc_tap, tac_vu_canh_bao
+from dich_vu import LoiDuLieu, cau_hinh, dong_bo, gui_thu, hoc_tap, tac_vu_canh_bao
 
 kh = TestClient(app)
 KEM, GIOI, NGHI = "2246A001", "2246A002", "2246A003"
@@ -115,6 +116,40 @@ def test_chi_gui_email_khi_chuyen_sang_cao():
     kq = chay()                           # tụt lại -> cao, gửi đúng một email
     assert kq["email"] == 1
     assert chay()["email"] == 0
+    chay(diem_kem="4")                    # lên rồi tụt lại trong cùng học kỳ: không gửi thêm
+    assert chay()["email"] == 0
+
+
+def test_dieu_kien_gui_email():
+    d = lambda muc, ky="HK1": {"muc_nguy_co": muc, "cho_ten": ky}
+    assert dong_bo.can_gui_email([d("cao"), d("thap")])
+    assert dong_bo.can_gui_email([d("cao", "HK2"), d("cao", "HK1")])      # học kỳ mới vẫn cao: nhắc lại
+    assert not dong_bo.can_gui_email([d("cao"), d("cao")])                # train lại mô hình
+    assert not dong_bo.can_gui_email([d("thap", "HK2"), d("cao", "HK1")])
+    assert dong_bo.can_gui_email([d("cao")])                              # sinh viên mới có điểm kỳ đầu
+
+
+def test_noi_dung_email():
+    with ket_noi.engine().connect() as cn:
+        noi_dung = cn.execute(text("SELECT noi_dung FROM dbo.email_da_gui WHERE loai = 'canh_bao'")).scalar_one()
+    assert noi_dung.startswith(f"Chào sinh viên {KEM},") and "nguy cơ cao bị cảnh báo học tập ở HK2 2023–2024" in noi_dung
+    assert "buộc thôi học" in noi_dung and "Điều làm tăng nguy cơ:" in noi_dung
+    assert "%" not in noi_dung and " = " not in noi_dung and "bạn cập nhật" not in noi_dung
+
+
+def test_gui_thu():
+    with patch.object(tac_vu_canh_bao, "gui_email") as gui:
+        assert "đã gửi" in gui_thu.gui_thu(KEM.lower()).lower()
+        assert gui.call_args.args[0] == "2246a001@dlu.edu.vn"
+        for mssv in (GIOI, NGHI, "9999A999"):             # không cao, không có dự đoán, không có tài khoản
+            try:
+                gui_thu.gui_thu(mssv)
+                raise AssertionError(mssv)
+            except LoiDuLieu:
+                pass
+        assert gui.call_count == 1
+    lich_su = kh.get("/email/lich-su", headers=token(KEM)).json()
+    assert [e["trang_thai"] for e in lich_su] == ["da_gui", "cho_gui"]    # email chờ khác không bị gửi theo
 
 
 def test_dang_nhap_bang_mssv():

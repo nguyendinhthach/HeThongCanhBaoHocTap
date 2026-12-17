@@ -27,17 +27,19 @@ NGAY_XEP_MOI_LAN = 3
 
 def gui_hang_doi_email() -> int:
     """Gửi từng email đến hạn; cập nhật trạng thái theo kết quả SMTP."""
-    da_gui = 0
-    for email in repo.email_den_han():
-        try:
-            gui_email(email["den"], email["tieu_de"], email["noi_dung"])
-        except Exception as loi:
-            repo.danh_dau_loi(email["id"], f"{type(loi).__name__}: {loi}")
-            _log.exception("Gửi email trong hàng đợi thất bại (id=%s).", email["id"])
-        else:
-            repo.danh_dau_da_gui(email["id"])
-            da_gui += 1
-    return da_gui
+    return sum(gui_mot_email(email) for email in repo.email_den_han())
+
+
+def gui_mot_email(email: dict) -> bool:
+    """Gửi một email của hàng đợi ({"id", "den", "tieu_de", "noi_dung"}) và ghi trạng thái."""
+    try:
+        gui_email(email["den"], email["tieu_de"], email["noi_dung"])
+    except Exception as loi:
+        repo.danh_dau_loi(email["id"], f"{type(loi).__name__}: {loi}")
+        _log.exception("Gửi email trong hàng đợi thất bại (id=%s).", email["id"])
+        return False
+    repo.danh_dau_da_gui(email["id"])
+    return True
 
 
 def _doc_moc_hoc_ky() -> list[dict]:

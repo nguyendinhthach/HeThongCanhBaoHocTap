@@ -6,8 +6,8 @@ Mỗi lần chạy:
 2. thay toàn bộ điểm học phần, quyết định cảnh báo và chương trình đào tạo;
 3. sinh viên nào có số liệu thay đổi thì thêm một lần cập nhật mới;
 4. dự đoán cho sinh viên có số liệu mới, hoặc khi mô hình đã train lại;
-5. xếp email cho người CHUYỂN từ mức khác sang "cao". Lần dự đoán đầu tiên của
-   một sinh viên không gửi: nạp dữ liệu lần đầu mà gửi thì ra hàng trăm email.
+5. xếp email cho người có mức "cao", mỗi học kỳ nhiều nhất một email
+   (can_gui_email). Lượt nạp dữ liệu đầu tiên của hệ thống không gửi.
 
 Chạy lại bao nhiêu lần cũng được: không có gì thay đổi thì không ghi thêm.
 Tính đặc trưng phải làm trên cả trường một lượt (tỉ lệ trượt của môn cần điểm
@@ -143,6 +143,15 @@ def _ket_qua(cb, mon: pd.DataFrame, hk: pd.DataFrame, lien_tiep: int, goi_cb: di
     return ket_qua
 
 
+def can_gui_email(lich_su: list[dict]) -> bool:
+    """`lich_su`: các lần dự đoán của một sinh viên, mới nhất trước. Gửi khi mức "cao"
+    là tin mới: lần dự đoán đầu tiên, trước đó chưa cao, hoặc cao nhưng cho học kỳ khác."""
+    if lich_su[0]["muc_nguy_co"] != "cao":
+        return False
+    return (len(lich_su) < 2 or lich_su[1]["muc_nguy_co"] != "cao"
+            or lich_su[1]["cho_ten"] != lich_su[0]["cho_ten"])
+
+
 def dong_bo(thu_muc: str = dt.THU_MUC_API) -> dict:
     """Chạy một lượt đồng bộ, trả về số lượng đã làm ở từng bước."""
     if not os.path.exists(os.path.join(thu_muc, "sinh_vien.csv")):
@@ -180,6 +189,8 @@ def dong_bo(thu_muc: str = dt.THU_MUC_API) -> dict:
     nganh = sinh_vien.set_index("StudentID")["StudyProgramID"]
     phien_ban = {goi_cb["thoi_diem"], goi_tm["thoi_diem"]}
     tinh_trang = repo_sinh_vien.tinh_trang_dong_bo()
+    # Hệ thống mới nạp dữ liệu lần đầu thì không gửi: ra hàng trăm email cùng lúc
+    nap_lan_dau = not any(t["phien_ban"] for t in tinh_trang.values())
 
     dem = {"tai_khoan_moi": len(moi), "lan_cap_nhat_moi": 0, "du_doan": 0, "email": 0}
     for sv, cua_sv in bang_hk.groupby("StudentID"):
@@ -206,10 +217,12 @@ def dong_bo(thu_muc: str = dt.THU_MUC_API) -> dict:
         ket_qua = _ket_qua(cb, mon, hk, so_ky_canh_bao_lien_tiep(cua_sv, ky_da_xet), goi_cb, goi_tm)
         ids_du_doan = repo.luu_du_doan(lcn, ket_qua)
         dem["du_doan"] += 1
-        if cb["muc"] == "cao" and repo.muc_canh_bao_truoc(uid, lcn) in ("thap", "trung_binh"):
-            tieu_de, noi_dung = thong_bao.soan_email_canh_bao(f"Sinh viên {sv}", repo.ket_qua_moi_nhat(uid))
-            repo.them_email(uid, "canh_bao", tieu_de, noi_dung, du_doan_id=ids_du_doan[0])
-            dem["email"] += 1
+        if not nap_lan_dau and can_gui_email(repo.lich_su_du_doan(uid, gioi_han=2)):
+            tieu_de, noi_dung = thong_bao.soan_email_canh_bao(f"sinh viên {sv}", repo.ket_qua_moi_nhat(uid))
+            # moc + lan_nhac: CSDL chặn email thứ hai cho cùng một học kỳ
+            if repo.them_email(uid, "canh_bao", tieu_de, noi_dung, moc=ket_qua[0]["cho_ten"], lan_nhac=1,
+                               du_doan_id=ids_du_doan[0]) is not None:
+                dem["email"] += 1
     _log.info("Đồng bộ xong: %s", dem)
     return dem
 

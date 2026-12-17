@@ -552,7 +552,7 @@ def trang_tai_khoan():
                "nhập đủ điểm.")
         hen_nhac(token, ho_so)
     else:
-        b.note("Hệ thống gửi email khi kết quả của bạn chuyển sang nguy cơ cao.")
+        b.note("Hệ thống gửi email khi bạn có nguy cơ cao, nhiều nhất một email cho mỗi học kỳ.")
 
     b.spacer()
     b.section_title("Email của bạn")

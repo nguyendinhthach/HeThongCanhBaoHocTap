@@ -33,7 +33,8 @@ thích lý do bằng SHAP, gợi ý theo quy chế QĐ 600/QĐ-ĐHĐL và gửi 
 - **Xem điểm**: điểm từng học phần theo học kỳ, lọc môn chưa đạt.
 - **Diễn biến**: ĐTB các kỳ so với ngưỡng cảnh báo, quyết định cảnh báo của trường.
 - **Kế hoạch học tập**: chọn và lưu môn cho học kỳ tới, môn học lại xếp trước.
-- **Cách dự đoán**, **Tài khoản và email**; email khi nguy cơ chuyển sang cao.
+- **Cách dự đoán**, **Tài khoản và email**; email khi có nguy cơ cao, nhiều nhất một
+  email cho mỗi học kỳ.
 - Luồng cũ (tự đăng ký, nhập điểm từ trang Xem điểm, hẹn nhắc) đang tắt, bật lại
   bằng `HT_CHO_NHAP_TAY=1`.
 
@@ -117,6 +118,8 @@ Chép `.env.example` thành `.env` (file này không đưa lên git) rồi đi�
 - Mọi email mặc định chuyển về `HT_EMAIL_THU_NGHIEM` (bỏ trống thì
   `HT_SMTP_USER`), không gửi tới sinh viên. Chỉ khi đặt `HT_EMAIL_GUI_THAT=1`
   mới gửi tới địa chỉ `mssv@dlu.edu.vn`.
+- Gửi thử email cảnh báo của một sinh viên đang ở mức cao (dùng khi trình bày):
+  `python -m dich_vu.gui_thu <MSSV>`.
 
 ### 5. Chạy
 
@@ -157,7 +160,8 @@ python ml/test_doc_cong_thong_tin.py      # và các ml/test_*.py khác
 
 ```
 giao_dien/            giao diện sinh viên Lighthouse (Streamlit, chỉ gọi API)
-  app.py              4 trang: Kết quả, Cập nhật, Tài khoản và email, Cách dự đoán
+  app.py              khung trang, đăng nhập, trang Tài khoản và email
+  trang_sinh_vien.py  Tổng quan, Xem điểm, Diễn biến, Kế hoạch, Cách dự đoán
   khach_api.py        gọi API qua HTTP
   assets/             logo Lighthouse (SVG)
 api/main.py           FastAPI: các endpoint, chạy kèm tác vụ định kỳ
