@@ -88,11 +88,11 @@ def _du_doan_mot_fold(tao_mo_hinh, cau_hinh, X, y, train, test):
     return mo_hinh.predict_proba(X[test])[:, 1]
 
 
-def chon_cau_hinh(tao_mo_hinh, luoi, X, y, nhom, seed=SEED):
+def chon_cau_hinh(tao_mo_hinh, luoi, X, y, nhom, seed=SEED, beta=BETA):
     """Chọn cấu hình tham số và ngưỡng chỉ từ (X, y) — phần train của fold ngoài.
 
     Mỗi cấu hình chạy SO_FOLD_TRONG fold trong theo sinh viên; giữ cấu hình có
-    PR-AUC (trên xác suất ngoài fold trong) cao nhất, ngưỡng = F2 lớn nhất trên
+    PR-AUC (trên xác suất ngoài fold trong) cao nhất, ngưỡng = F-beta lớn nhất trên
     chính các xác suất đó. Trả về (cấu hình, ngưỡng).
     """
     cac_cau_hinh = list(ParameterGrid(luoi)) if luoi else [{}]
@@ -107,7 +107,7 @@ def chon_cau_hinh(tao_mo_hinh, luoi, X, y, nhom, seed=SEED):
         xac_suat[c][fold == i] = du_doan
     diem = [average_precision_score(y, xac_suat[c]) for c in range(len(cac_cau_hinh))]
     tot_nhat = int(np.argmax(diem))
-    return cac_cau_hinh[tot_nhat], chon_nguong(y, xac_suat[tot_nhat])
+    return cac_cau_hinh[tot_nhat], chon_nguong(y, xac_suat[tot_nhat], beta)
 
 
 def danh_gia_cheo(tao_mo_hinh, X, y, nhom, luoi=None, so_fold=SO_FOLD, seed=SEED):

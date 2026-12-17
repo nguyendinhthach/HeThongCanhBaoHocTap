@@ -1,6 +1,6 @@
 """
 Giải thích dự đoán bằng SHAP cho các mô hình cây (Decision Tree, Random Forest,
-XGBoost, LightGBM).
+XGBoost, LightGBM) và Logistic Regression.
 
 - ly_do(): với từng dòng, các đặc trưng đẩy nguy cơ LÊN nhiều nhất — dùng cho
   mục "Lý do chính" hiển thị cho sinh viên. Đặc trưng làm giảm nguy cơ, ô
@@ -22,6 +22,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import shap
+from sklearn.linear_model import LogisticRegression
+from sklearn.pipeline import Pipeline
 
 
 THU_MUC_GOC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -64,6 +66,12 @@ TEN_DAC_TRUNG = {
     "truoc_canh_bao": "Kỳ trước bị cảnh báo học tập",
     "truoc_so_lan_canh_bao_lien_tiep": "Số học kỳ bị cảnh báo liên tiếp đến kỳ trước",
     "lich_su_thieu": "Chưa có học kỳ trước",
+    # Dữ liệu API (mo_hinh_api.py)
+    "tc_hk": "Tín chỉ đăng ký trong học kỳ",
+    "so_lan_truot_tong": "Số lần trượt môn từ đầu khoá",
+    "tc_ky_nay": "Tín chỉ đăng ký kỳ này",
+    "ti_le_truot_mon": "Tỉ lệ trượt của môn ở các kỳ trước",
+    "so_lan_da_truot_mon": "Số lần đã trượt môn này",
 }
 
 
@@ -78,10 +86,15 @@ def ten_dac_trung(cot):
 def gia_tri_shap(mo_hinh, X):
     """SHAP values của lớp nguy cơ (nhãn 1), shape = X.shape.
 
-    Chỉ dành cho mô hình cây (TreeExplainer); SVM / pipeline thì báo lỗi rõ.
-    Mỗi thư viện trả shape khác nhau (list theo lớp, mảng 3 chiều...) nên
-    chuẩn hoá về một dạng.
+    Dành cho mô hình cây (TreeExplainer) và pipeline Logistic Regression; SVM
+    thì báo lỗi rõ. Mỗi thư viện trả shape khác nhau (list theo lớp, mảng 3
+    chiều...) nên chuẩn hoá về một dạng.
     """
+    if isinstance(mo_hinh, Pipeline) and isinstance(mo_hinh[-1], LogisticRegression):
+        # Mô hình tuyến tính: SHAP (coi các đặc trưng độc lập) đúng bằng hệ số ×
+        # (giá trị − trung bình tập train), thang log-odds; sau StandardScaler
+        # trung bình tập train = 0 nên chỉ còn hệ số × giá trị đã chuẩn hoá
+        return mo_hinh[:-1].transform(X) * mo_hinh[-1].coef_[0]
     try:
         giai_thich = shap.TreeExplainer(mo_hinh)
     except Exception as loi:
