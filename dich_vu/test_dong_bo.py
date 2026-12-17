@@ -25,7 +25,7 @@ from sqlalchemy import text
 from api.main import app
 from db import ket_noi, repo_sinh_vien
 from db import repo_canh_bao as repo
-from dich_vu import cau_hinh, dong_bo, tac_vu_canh_bao
+from dich_vu import cau_hinh, dong_bo, hoc_tap, tac_vu_canh_bao
 
 kh = TestClient(app)
 KEM, GIOI, NGHI = "2246A001", "2246A002", "2246A003"
@@ -63,6 +63,10 @@ def ghi_du_lieu(thu_muc, diem_kem="0"):
                  ).to_csv(os.path.join(thu_muc, "quyet_dinh.csv"), index=False)
     pd.DataFrame({"StudentID": [KEM, GIOI, NGHI], "ClassStudentID": "ITK46A", "StudyProgramID": "CQ22CT-PM"}
                  ).to_csv(os.path.join(thu_muc, "sinh_vien.csv"), index=False)
+    pd.DataFrame([("M00", "Môn 00", 3, "Học kỳ 1", "Bắt Buộc"), ("BB5", "Bắt buộc kỳ 5", 4, "Học kỳ 5", "Bắt Buộc"),
+                  ("BB7", "Bắt buộc kỳ 7", 4, "Học kỳ 7", "Bắt Buộc"), ("TC3", "Tự chọn kỳ 3", 3, "Học kỳ 3", "Tự Chọn")],
+                 columns=["MaHP", "TenHP", "STC", "HocKy", "BatBuoc"]
+                 ).assign(StudyProgramID="CQ22CT").to_csv(os.path.join(thu_muc, "chuong_trinh.csv"), index=False)
 
 
 def chay(**kw):
@@ -131,6 +135,53 @@ def test_luong_nhap_tay_bi_tat():
     dau = {"Authorization": f"Bearer {dang_nhap(GIOI).json()['access_token']}"}
     assert kh.post("/du-doan", headers=dau).status_code == 403
     assert {j.id for j in tac_vu_canh_bao.tao_scheduler().get_jobs()} == {"gui_hang_doi_email", "dong_bo"}
+
+
+def token(mssv):
+    return {"Authorization": f"Bearer {dang_nhap(mssv).json()['access_token']}"}
+
+
+def test_bang_diem_va_quyet_dinh():
+    diem = kh.get("/diem", headers=token(KEM)).json()
+    assert len(diem) == 20                     # 3 kỳ × 6 môn + 2 môn đang học
+    tt = {(d["ma_mon"], d["nam_bat_dau"], d["hoc_ky"]): d["trang_thai"] for d in diem}
+    assert tt["M00", 2022, 1] == "chua_dat" and tt["M00", 2023, 2] == "dang_hoc" and tt["G0", 2022, 1] == "dat"
+    qd = kh.get("/quyet-dinh", headers=token(KEM)).json()
+    assert [(q["nam_bat_dau"], q["hoc_ky"]) for q in qd] == [(2022, 1), (2022, 2), (2023, 1)]
+    assert kh.get("/quyet-dinh", headers=token(GIOI)).json() == []
+    assert kh.get("/diem").status_code == 401
+
+
+def test_ke_hoach():
+    """Kỳ có điểm cuối là HK1 2023-2024 nên kế hoạch là cho HK1 2024-2025, học kỳ thứ 5."""
+    dau = token(KEM)
+    k = kh.get("/ke-hoach", headers=dau).json()
+    assert k["ten_ky"] == "HK1 2024–2025" and k["ten_ky_dang_hoc"] == "HK2 2023–2024" and k["luu_luc"] is None
+    loai = {m["ma_mon"]: m["loai"] for m in k["mon"]}
+    assert sum(v == "hoc_lai" for v in loai.values()) == 14 and "M00" not in loai      # M00 đang học lại
+    assert loai["BB5"] == "bat_buoc" and loai["TC3"] == "tu_chon" and "BB7" not in loai  # chưa tới kỳ 7
+    assert k["mon"][0]["loai"] == "hoc_lai" and not any(m["chon"] for m in k["mon"])
+
+    k = kh.put("/ke-hoach", headers=dau, json={"ma_mon": ["M01", "BB5"]}).json()
+    assert {m["ma_mon"] for m in k["mon"] if m["chon"]} == {"M01", "BB5"} and k["luu_luc"]
+    chay()                                     # đồng bộ lại không làm mất kế hoạch
+    k = kh.put("/ke-hoach", headers=dau, json={"ma_mon": []}).json()
+    assert not any(m["chon"] for m in k["mon"]) and k["luu_luc"]
+    assert kh.put("/ke-hoach", headers=dau, json={"ma_mon": ["BB7"]}).status_code == 422
+    assert [m["ma_mon"] for m in kh.get("/ke-hoach", headers=token(GIOI)).json()["mon"]] == ["BB5", "TC3"]
+
+
+def test_mon_truong_da_xep_va_hoc_cai_thien():
+    """Môn trường đã xếp cho kỳ tới được chọn sẵn; học lại bằng mã khác vẫn nhận ra qua tên."""
+    def d(ma, ten, ky, chu=None):
+        return {"nam_bat_dau": ky[0], "hoc_ky": ky[1], "ma_mon": ma, "ten_mon": ten, "so_tc": 3, "diem_chu": chu}
+    diem = hoc_tap.trang_thai([d("A1", "Toán", (2022, 1), "F"), d("A2", "toán ", (2022, 2), "C"),
+                               d("B", "Lý", (2022, 2), "VT"), d("C", "Hoá", (2022, 2), None),
+                               d("A2", "Toán", (2023, 2)), d("B", "Lý", (2023, 2)), d("E", "Web", (2023, 2))], (2022, 2))
+    assert [x["trang_thai"] for x in diem] == ["da_hoc_lai", "dat", "chua_dat", "chua_co_diem"] + ["du_kien"] * 3
+    mon = hoc_tap.cac_mon_nen_hoc(diem, [{**d("E", "Web", (0, 0)), "hoc_ky_ct": 4, "bat_buoc": True}], 4)
+    assert [(m["ma_mon"], m["loai"], m["da_xep"]) for m in mon] == [
+        ("B", "hoc_lai", True), ("A2", "cai_thien", True), ("E", "bat_buoc", True)]
 
 
 def test_khong_nhac_nhap_diem_tai_khoan_mssv():

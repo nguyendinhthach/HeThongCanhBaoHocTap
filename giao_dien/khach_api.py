@@ -111,6 +111,22 @@ def du_lieu_moi_nhat(token):
     return _goi("GET", "/du-lieu/moi-nhat", token)
 
 
+def diem(token):
+    return _goi("GET", "/diem", token)
+
+
+def quyet_dinh(token):
+    return _goi("GET", "/quyet-dinh", token)
+
+
+def ke_hoach(token):
+    return _goi("GET", "/ke-hoach", token)
+
+
+def luu_ke_hoach(token, ma_mon):
+    return _goi("PUT", "/ke-hoach", token, json={"ma_mon": list(ma_mon)})
+
+
 def du_doan(token):
     return _goi("POST", "/du-doan", token)
 

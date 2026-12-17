@@ -8,6 +8,7 @@ endpoint chỉ nhận / trả dữ liệu.
 - du_lieu:   đọc văn bản trang Xem điểm (xem trước), lưu một lần cập nhật.
 - du_doan:   dự đoán 3 mục tiêu + gợi ý, lưu, xếp email cảnh báo.
 - dong_bo:   đưa dữ liệu của trường (data/api/) vào CSDL, dự đoán cho mọi sinh viên.
+- hoc_tap:   bảng điểm từng môn, kế hoạch học tập học kỳ tới.
 - thong_bao: soạn nội dung email, hẹn nhắc.
 """
 

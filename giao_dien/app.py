@@ -1,5 +1,7 @@
 """Giao diện sinh viên của Lighthouse — hệ thống cảnh báo sớm nguy cơ học tập
-(SPEC §12): đăng nhập, cập nhật kết quả học tập, xem dự đoán, quản lý email nhắc.
+(SPEC §12). File này có khung trang, đăng nhập, tài khoản và các trang của luồng
+nhập tay (chỉ hiện khi HT_CHO_NHAP_TAY=1). Các trang dùng dữ liệu đồng bộ từ
+trường nằm ở trang_sinh_vien.py, phần dùng chung ở chung.py.
 
 Khung trang (thanh tiêu đề, sidebar có logo DLU, nút điều hướng, màn đăng
 nhập) dùng lại ui/styles.py, ui/blocks.py theo mockup; chỉ nội dung từng trang
@@ -11,57 +13,39 @@ Chạy (API phải chạy trước):
     streamlit run giao_dien/app.py
 """
 
-import base64
 import os
 import sys
 
 import altair as alt
-import numpy as np
 import pandas as pd
 import streamlit as st
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import khach_api as api
+import trang_sinh_vien as sv
+from chung import (CHAN_TRANG, ICON, KHAU_HIEU, MAU_DEM, MAU_DEM_HOVER, MAU_DEN, MAU_KEM, MAU_KEM_DAM, MAU_NEN, TEN_MUC,
+                   TEN_UNG_DUNG, TEN_LOGO, THU_MUC_ASSETS, anh_svg, cho_nhap_tay, dang_xuat, di_toi, goi, hien_loi,
+                   hien_thong_bao, mo_hinh_danh_gia, ngay_gio, ten_ky, ve_json)
 from ui import blocks as b
 from ui import styles
 from ui import tokens as t
-
-TEN_UNG_DUNG = "Lighthouse"
-KHAU_HIEU = "Cảnh báo sớm nguy cơ học tập"
-CHAN_TRANG = f"{TEN_UNG_DUNG} · {KHAU_HIEU} · Đồ án chuyên ngành — Trường Đại học Đà Lạt"
-
-# Logo Lighthouse (giao_dien/assets/): ngang nền tối cho thanh tiêu đề, ngang nền
-# sáng cho màn đăng nhập, icon cho tab trình duyệt
-# Tông màu Lighthouse (theo logo), đè lên màu xanh dương của bộ UI cũ
-MAU_DEM, MAU_DEN = "#12263f", "#ffd166"          # xanh đêm, vàng đèn
-MAU_DEM_HOVER, MAU_KEM, MAU_KEM_DAM = "#1f3a5c", "#f6f3ec", "#ebe4d4"
-THU_MUC_ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
-ICON = os.path.join(THU_MUC_ASSETS, "icon.svg")
-
-
-def anh_svg(ten_file, cao, mo_ta=TEN_UNG_DUNG):
-    """Thẻ <img> nhúng thẳng file SVG (data URI) để đặt được vào khối HTML."""
-    with open(os.path.join(THU_MUC_ASSETS, ten_file), "rb") as f:
-        du_lieu = base64.b64encode(f.read()).decode()
-    return f'<img src="data:image/svg+xml;base64,{du_lieu}" alt="{mo_ta}" style="height:{cao}px;display:block">'
-
 
 def thanh_tieu_de():
     """Thanh xanh trên cùng của bộ UI cũ, chữ thay bằng logo Lighthouse."""
     st.markdown(f'<div class="mk-header" style="padding:6px 28px;background:{MAU_DEM};'
                 f'border-bottom:3px solid {MAU_DEN}">'
-                f'{anh_svg("logo_ngang_toi.svg", 46, f"{TEN_UNG_DUNG} · {KHAU_HIEU}")}</div>',
+                f'{anh_svg("logo_ngang_toi.svg", 46, f"{TEN_LOGO} · {KHAU_HIEU}")}</div>',
                 unsafe_allow_html=True)
 
 # Khoá nút điều hướng = tên icon trong ui/styles.py
-TRANG = {"risk": "Kết quả của tôi", "add": "Cập nhật kết quả học tập", "account": "Tài khoản và email",
-         "info": f"Cách {TEN_UNG_DUNG} dự đoán"}
+TRANG = {"risk": "Tổng quan", "grades": "Xem điểm", "trend": "Diễn biến", "plan": "Kế hoạch học tập",
+         "info": "Cách dự đoán", "account": "Tài khoản và email"}
+TRANG_NHAP_TAY = {"risk": "Kết quả của tôi", "add": "Cập nhật kết quả học tập", "account": "Tài khoản và email",
+                  "info": f"Cách {TEN_UNG_DUNG} dự đoán"}
 CHUA_KHAI = "Chưa cung cấp"
 COT_HOC_KY = {"tc_dat_hk": "TC đạt", "dtb_hk": "ĐTB học kỳ", "tctl": "TC tích luỹ",
               "tc_dang_ky": "TC đăng ký", "dtb_tl": "ĐTB tích luỹ", "drl": "ĐRL"}
-TEN_MUC = {"cao": "Nguy cơ cao", "trung_binh": "Nguy cơ trung bình", "thap": "Nguy cơ thấp",
-           "chua_du_doan": "Chưa dự đoán"}
 TEN_LOAI_EMAIL = {"canh_bao": "Cảnh báo nguy cơ", "nhac_giua_ky": "Nhắc điểm giữa kỳ",
                   "nhac_cuoi_ky": "Nhắc kết quả học kỳ", "hen_nhac": "Nhắc theo hẹn",
                   "mo_hinh_moi": "Cập nhật mô hình"}
@@ -89,6 +73,13 @@ _CSS_AUTH = f"""
 
 _CSS_TONG_MAU = f"""
 <style>
+  html, body, .stApp, button, input, select, textarea {{ font-family: "Be Vietnam Pro", "Segoe UI", sans-serif; }}
+  .stApp {{ background: {MAU_NEN}; }}
+  .st-key-auth_wrap {{ background: {MAU_KEM} !important; }}
+  /* Dòng nhắc tiếng Anh "Press Enter to submit form" của Streamlit trong ô nhập */
+  [data-testid="InputInstructions"] {{ display: none; }}
+  /* Khối chỉ chứa CSS vẫn chiếm một khoảng cách ở đầu trang */
+  [data-testid="stElementContainer"]:has([data-testid="stMarkdownContainer"] > style:only-child) {{ display: none; }}
   .stButton button[kind="primary"] {{ background: {MAU_DEM} !important; border-color: {MAU_DEM} !important; }}
   .stButton button[kind="primary"]:hover {{ background: {MAU_DEM_HOVER} !important; border-color: {MAU_DEM_HOVER} !important; }}
   .stButton button[kind="secondary"]:hover {{ border-color: {MAU_DEM} !important; color: {MAU_DEM} !important; }}
@@ -105,68 +96,6 @@ def css_muc_dang_chon(khoa):
     return (f"<style>{chon} {{ background: #fff !important; box-shadow: inset 3px 0 0 0 {MAU_DEN} !important; }}"
             f"{chon} p {{ color: {MAU_DEM} !important; font-weight: 600 !important; }}"
             f"{chon}::before {{ background-image: {styles._icon(khoa, MAU_DEM)}; }}</style>")
-
-
-# --- Tiện ích ---------------------------------------------------------------------
-def ve_json(bang):
-    """DataFrame -> list dict gửi API: NaN thành None, số numpy thành số Python."""
-    return [{k: (None if not isinstance(v, (list, dict)) and pd.isna(v) else
-                 v.item() if isinstance(v, np.generic) else v) for k, v in dong.items()}
-            for dong in bang.astype(object).to_dict("records")]
-
-
-def ngay_gio(chuoi):
-    return "" if not chuoi else pd.to_datetime(chuoi).strftime("%d/%m/%Y %H:%M")
-
-
-def ten_ky(dong):
-    if pd.isna(dong.get("ky_trong_nam")) or pd.isna(dong.get("nam_bat_dau")):
-        return f"Học kỳ {int(dong['hoc_ky'])}"
-    nam = int(dong["nam_bat_dau"])
-    return f"HK{int(dong['ky_trong_nam'])} {nam}–{nam + 1}"
-
-
-def dang_xuat():
-    for khoa in list(st.session_state.keys()):
-        del st.session_state[khoa]
-
-
-def di_toi(trang):
-    st.session_state.trang = trang
-    st.rerun()
-
-
-def hien_loi(loi):
-    st.error(loi.thong_bao + ("\n\n" + "\n".join(f"- {c}" for c in loi.chi_tiet) if loi.chi_tiet else ""))
-
-
-def goi(ham, *tham_so, **tham_so_ten):
-    """Gọi API; lỗi thì hiện lên và dừng trang. Phiên hết hạn thì về màn hình đăng nhập."""
-    try:
-        return ham(*tham_so, **tham_so_ten)
-    except api.LoiApi as loi:
-        if loi.ma_http == 401 and st.session_state.get("token"):
-            dang_xuat()
-            st.session_state.thong_bao = ("warning", loi.thong_bao)
-            st.rerun()
-        hien_loi(loi)
-        st.stop()
-
-
-def hien_thong_bao():
-    if "thong_bao" in st.session_state:
-        loai, noi_dung = st.session_state.pop("thong_bao")
-        getattr(st, loai)(noi_dung)
-
-
-def cho_nhap_tay():
-    """Luồng tự đăng ký và nhập điểm tay có đang bật không (HT_CHO_NHAP_TAY của API)."""
-    if "cho_nhap_tay" not in st.session_state:
-        try:
-            st.session_state.cho_nhap_tay = api.cau_hinh()["cho_nhap_tay"]
-        except api.LoiApi:
-            return False          # API chưa chạy: vẫn hiện màn đăng nhập, bấm vào sẽ báo lỗi kết nối
-    return st.session_state.cho_nhap_tay
 
 
 # --- Đăng nhập / đăng ký --------------------------------------------------------------
@@ -224,7 +153,7 @@ def man_dang_nhap():
 
 def form_dang_nhap_mssv():
     with st.form("dang_nhap", border=False):           # trong form thì nhấn Enter cũng đăng nhập
-        mssv = st.text_input("Mã số sinh viên", key="dn_mssv", placeholder="2246A054")
+        mssv = st.text_input("Mã số sinh viên", key="dn_mssv")
         mat_khau = st.text_input("Mật khẩu", type="password", key="dn_mat_khau")
         bam = st.form_submit_button("Đăng nhập", type="primary")
     b.note("Bản thử nghiệm: dùng mật khẩu được cấp, không nhập mật khẩu cổng thông tin của trường.")
@@ -282,9 +211,7 @@ def sidebar():
         st.markdown(css_muc_dang_chon(st.session_state.trang), unsafe_allow_html=True)
         st.markdown('<div class="mk-side-label">Chức năng</div>', unsafe_allow_html=True)
         with st.container(key="nav_group"):
-            for khoa, nhan in TRANG.items():
-                if khoa == "add" and not cho_nhap_tay():
-                    continue
+            for khoa, nhan in (TRANG_NHAP_TAY if cho_nhap_tay() else TRANG).items():
                 if st.button(nhan, key=f"nav_{khoa}", width="stretch"):
                     di_toi(khoa)
 
@@ -512,30 +439,6 @@ def the_nguy_co(tieu_de, d):
     mo_hinh_danh_gia(d)
 
 
-def so(x, chu_so=3):
-    return f"{x:.{chu_so}f}".replace(".", ",")
-
-
-def mo_hinh_danh_gia(d, tieu_de="Mô hình đánh giá"):
-    """Khung gập: phương pháp, điểm nguy cơ so với ngưỡng và đóng góp SHAP của từng yếu tố,
-    cho thấy kết quả do mô hình học máy tính chứ không phải một điều kiện của quy chế."""
-    if not d.get("dong_gop") or d.get("diem_nguy_co") is None:
-        return
-    with st.expander(tieu_de):
-        st.markdown(
-            f"**{d['phuong_phap']}** cho điểm nguy cơ **{so(d['diem_nguy_co'])}**, "
-            f"ngưỡng báo động **{so(d['nguong'])}** (nguy cơ trung bình từ {so(d['nguong'] / 2)}).")
-        st.dataframe(pd.DataFrame({
-            "Yếu tố": [x["ten"] for x in d["dong_gop"]],
-            "Giá trị": [x["gia_tri"] for x in d["dong_gop"]],
-            "Đóng góp (SHAP)": [("+" if x["shap"] > 0 else "−") + so(abs(x["shap"])) for x in d["dong_gop"]],
-            "Tác động": ["làm tăng nguy cơ" if x["shap"] > 0 else "làm giảm nguy cơ" for x in d["dong_gop"]],
-        }), hide_index=True, width="stretch")
-        b.note("Mỗi yếu tố đẩy điểm nguy cơ lên (+) hoặc xuống (−); mô hình cộng các đóng góp này "
-               "lại thành điểm nguy cơ rồi so với ngưỡng. Đóng góp tính bằng SHAP trên chính mô hình đã "
-               "huấn luyện, không phải điều kiện cố định của quy chế.")
-
-
 def bieu_do_xu_huong(bang_hoc_ky):
     hk = pd.DataFrame(bang_hoc_ky)
     hk["ky"] = [ten_ky(d) for d in bang_hoc_ky]
@@ -559,10 +462,6 @@ def trang_ket_qua():
         b.page_title("Kết quả của tôi", "Chưa có kết quả dự đoán nào")
         b.spacer(16)
         hien_thong_bao()
-        if not cho_nhap_tay():
-            st.info("Học kỳ vừa rồi bạn không có điểm nên hệ thống chưa dự đoán được. Kết quả sẽ có "
-                    "sau khi trường cập nhật điểm của học kỳ bạn học tiếp.")
-            return
         st.info("Bạn chưa có kết quả dự đoán nào. Hãy cập nhật kết quả học tập để hệ thống dự đoán.")
         if st.button("Cập nhật kết quả học tập", type="primary"):
             di_toi("add")
@@ -601,7 +500,7 @@ def trang_ket_qua():
             st.markdown("**Gợi ý cho từng môn**\n\n" + "\n".join(
                 f"- **{m['ten_mon']}** ({TEN_MUC[m['muc_nguy_co']].lower()}): {' '.join(m['goi_y'])}"
                 for m in co_goi_y))
-        chua = cho_nhap_tay() and sum(m["muc_nguy_co"] == "chua_du_doan" for m in kq["truot_mon"])
+        chua = sum(m["muc_nguy_co"] == "chua_du_doan" for m in kq["truot_mon"])
         if chua:
             b.note(f"{chua} môn chưa có điểm giữa kỳ nên chưa dự đoán được. Có điểm rồi thì nhập thêm, "
                    "không cần sao chép lại trang Xem điểm.")
@@ -643,7 +542,7 @@ def trang_tai_khoan():
     b.spacer(16)
     hien_thong_bao()
 
-    bat = st.toggle("Nhận email cảnh báo và lời nhắc cập nhật", value=ho_so["nhan_email"])
+    bat = st.toggle("Nhận email cảnh báo" + (" và lời nhắc cập nhật" if cho_nhap_tay() else ""), value=ho_so["nhan_email"])
     if bat != ho_so["nhan_email"]:
         goi(api.dat_nhan_email, token, bat)
         st.session_state.thong_bao = ("success", "Đã bật nhận email." if bat else "Đã tắt nhận email.")
@@ -825,6 +724,11 @@ if not st.session_state.get("token"):
 else:
     st.session_state.setdefault("trang", "risk")
     sidebar()
-    {"risk": trang_ket_qua, "add": trang_cap_nhat, "account": trang_tai_khoan,
-     "info": trang_gioi_thieu}[st.session_state.trang]()
+    if cho_nhap_tay():
+        cac_trang = {"risk": trang_ket_qua, "add": trang_cap_nhat, "account": trang_tai_khoan,
+                     "info": trang_gioi_thieu}
+    else:
+        cac_trang = {"risk": sv.trang_tong_quan, "grades": sv.trang_diem, "trend": sv.trang_dien_bien,
+                     "plan": sv.trang_ke_hoach, "info": sv.trang_cach_du_doan, "account": trang_tai_khoan}
+    cac_trang[st.session_state.trang]()
     b.footer(CHAN_TRANG)

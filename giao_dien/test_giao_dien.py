@@ -291,15 +291,42 @@ def test_dang_nhap_mssv():
             dong_bo.dong_bo(t)
         at = AppTest.from_file(FILE_APP, default_timeout=60)
         chay(at)
-        assert not [x for x in at.button if x.label == "Đăng ký"]
+        assert not [x for x in at.button if x.label == "Đăng ký"] and 'alt="Lighthouse DLU' in chu(at)
         at.text_input(key="dn_mssv").input(mau.KEM)
         at.text_input(key="dn_mat_khau").input("123")
         next(x for x in at.button if x.label == "Đăng nhập").click()
         chay(at)
-        assert any("Nguy cơ cao" in e.value for e in at.error), [e.value for e in at.error]
-        assert not [x for x in at.button if x.key == "nav_add"]
-        at.button(key="nav_account").click()
+        assert at.button(key="nav_risk").label == "Tổng quan" and not [x for x in at.button if x.key == "nav_add"]
+        # Tổng quan: mức nguy cơ, lý do bằng thanh SHAP, việc nên làm, cảnh báo thôi học
+        assert "Nguy cơ cao" in chu(at) and "Bạn đã bị cảnh báo 3 học kỳ" in chu(at)
+        assert "Tín chỉ còn nợ" in chu(at) and "tăng nguy cơ" in chu(at)
+        assert "Xếp lịch học lại 14 môn chưa đạt" in chu(at)
+        assert "buộc thôi học" in at.error[0].value
+
+        den_trang(at, "grades")
+        assert "HK1 2023–2024 · 6 môn · ĐTB 0,00 · bị cảnh báo học vụ" in [e.label for e in at.expander]
+        assert "Chưa đạt" in chu(at) and "Đang học" in chu(at)
+        at.toggle(key="chi_chua_dat").set_value(True)
         chay(at)
+        assert len(at.expander) == 3                                # kỳ đang học không có môn chưa đạt
+
+        den_trang(at, "trend")
+        assert "Điểm giữ nguyên so với kỳ trước" in chu(at) and chu(at).count("Bị cảnh báo") == 3
+
+        den_trang(at, "plan")
+        assert "Kế hoạch cho HK1 2024–2025" in chu(at) and "0/14" in chu(at)
+        at.checkbox(key="kh_M01").check()
+        chay(at)
+        assert "1/14" in chu(at) and "Có thay đổi chưa lưu" in chu(at)
+        bam(at, key="btn_luu_kh")
+        assert "Đã lưu kế hoạch: 1 môn, 3 tín chỉ" in at.success[0].value
+        den_trang(at, "risk")
+        bam(at, key="btn_ke_hoach")
+        assert at.checkbox(key="kh_M01").value is True              # rời trang rồi quay lại vẫn còn
+
+        den_trang(at, "info")
+        assert "Logistic Regression" in chu(at) and "mô phỏng" not in chu(at) and "QĐ 600" in chu(at)
+        den_trang(at, "account")
         assert not [x for x in at.button if x.label in ("Xoá tài khoản", "Sau 7 ngày")]
     finally:
         os.environ["HT_CHO_NHAP_TAY"] = "1"

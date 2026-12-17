@@ -5,10 +5,10 @@
 ## Giới thiệu
 
 **Lighthouse** — hệ thống cảnh báo sớm nguy cơ học tập cho sinh viên Trường Đại
-học Đà Lạt. Sinh viên sao chép trang Xem điểm của cổng thông tin, hệ thống dự
-đoán ngay trong học kỳ nguy cơ bị cảnh báo học tập, bị buộc thôi học và trượt
-từng môn (học có giám sát, nhãn theo QĐ 600/QĐ-ĐHĐL), giải thích lý do (SHAP),
-gợi ý cải thiện theo quy chế, và gửi email cảnh báo / nhắc cập nhật.
+học Đà Lạt. Sinh viên đăng nhập bằng MSSV là thấy kết quả, không phải nhập điểm:
+dữ liệu lấy từ API của trường. Mô hình Logistic Regression học từ các học kỳ đã
+qua, dự đoán ngay từ đầu kỳ nguy cơ bị cảnh báo học vụ và trượt từng môn, giải
+thích lý do bằng SHAP, gợi ý theo quy chế QĐ 600/QĐ-ĐHĐL và gửi email cảnh báo.
 
 ## Thông tin đồ án
 
@@ -29,13 +29,13 @@ gợi ý cải thiện theo quy chế, và gửi email cảnh báo / nhắc cậ
 
 ## Chức năng
 
-- Đăng ký, đăng nhập, đổi mật khẩu, xoá tài khoản.
-- Cập nhật kết quả học tập từ trang Xem điểm (kiểm tra và sửa trước khi lưu),
-  hoặc cập nhật nhanh điểm giữa kỳ từ lần trước.
-- Dự đoán 3 mục tiêu với 3 mức nguy cơ, lý do chính, gợi ý cải thiện, xu hướng
-  ĐTB, lịch sử các lần dự đoán.
-- Email cảnh báo khi nguy cơ chuyển sang cao; nhắc cập nhật theo học kỳ và theo
-  hẹn 7 / 14 ngày.
+- **Tổng quan**: mức nguy cơ, lý do, việc nên làm trước, các môn đang học nên để ý.
+- **Xem điểm**: điểm từng học phần theo học kỳ, lọc môn chưa đạt.
+- **Diễn biến**: ĐTB các kỳ so với ngưỡng cảnh báo, quyết định cảnh báo của trường.
+- **Kế hoạch học tập**: chọn và lưu môn cho học kỳ tới, môn học lại xếp trước.
+- **Cách dự đoán**, **Tài khoản và email**; email khi nguy cơ chuyển sang cao.
+- Luồng cũ (tự đăng ký, nhập điểm từ trang Xem điểm, hẹn nhắc) đang tắt, bật lại
+  bằng `HT_CHO_NHAP_TAY=1`.
 
 Quy tắc nghiệp vụ và thiết kế: [docs/SPEC.md](docs/SPEC.md) (§12 là thiết kế hiện hành).
 

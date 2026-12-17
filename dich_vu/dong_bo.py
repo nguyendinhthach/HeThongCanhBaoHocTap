@@ -3,7 +3,7 @@
 
 Mỗi lần chạy:
 1. tạo tài khoản cho sinh viên mới (đăng nhập bằng MSSV, mật khẩu chung);
-2. thay toàn bộ điểm học phần và quyết định cảnh báo;
+2. thay toàn bộ điểm học phần, quyết định cảnh báo và chương trình đào tạo;
 3. sinh viên nào có số liệu thay đổi thì thêm một lần cập nhật mới;
 4. dự đoán cho sinh viên có số liệu mới, hoặc khi mô hình đã train lại;
 5. xếp email cho người CHUYỂN từ mức khác sang "cao". Lần dự đoán đầu tiên của
@@ -32,6 +32,7 @@ import mo_hinh_api
 from db import bao_mat, repo_sinh_vien
 from db import repo_canh_bao as repo
 from dich_vu import LoiDuLieu, cau_hinh, thong_bao
+from dich_vu.hoc_tap import SO_BAT_BUOC_MOT_KY_TOI_DA
 from gan_nhan import SO_LAN_CANH_BAO_THOI_HOC
 from mo_hinh_cuoi import muc_nguy_co
 
@@ -77,6 +78,19 @@ def _dong_quyet_dinh(quyet_dinh: pd.DataFrame, ids: dict) -> list[dict]:
                 "user_id": ids[d.StudentID], "nam_bat_dau": nam, "hoc_ky": hoc_ky, "noi_dung": d.FullText[:200],
                 "ngay_ky": None if pd.isna(d.SignDate) else datetime.strptime(d.SignDate, "%d/%m/%Y").date()}
     return list(ket_qua.values())
+
+
+def _dong_chuong_trinh(ct: pd.DataFrame) -> list[dict]:
+    ct = ct.drop_duplicates(["StudyProgramID", "MaHP"])
+    bat_buoc = ct["BatBuoc"].eq("Bắt Buộc")
+    hoc_ky = pd.to_numeric(ct["HocKy"].str.extract(r"(\d+)")[0], errors="coerce")
+    # Chương trình khoá 2022 ghi gần hết môn bắt buộc vào "Học kỳ 1": không dùng số học kỳ đó
+    so_mon = ct[bat_buoc].groupby([ct["StudyProgramID"], hoc_ky]).size()
+    sai = set(so_mon[so_mon > SO_BAT_BUOC_MOT_KY_TOI_DA].index)
+    return [{"nganh": nganh, "ma_mon": str(ma), "ten_mon": ten.strip(), "so_tc": 0 if pd.isna(tc) else float(tc),
+             "hoc_ky_ct": None if pd.isna(hk) or (nganh, hk) in sai else int(hk), "bat_buoc": int(bb)}
+            for nganh, ma, ten, tc, hk, bb in zip(ct["StudyProgramID"], ct["MaHP"], ct["TenHP"], ct["STC"],
+                                                  hoc_ky, bat_buoc)]
 
 
 def _bang_hoc_ky(cua_sv: pd.DataFrame) -> pd.DataFrame:
@@ -149,9 +163,10 @@ def dong_bo(thu_muc: str = dt.THU_MUC_API) -> dict:
     tat_ca = repo_sinh_vien.id_theo_mssv()
     ids = {sv: tat_ca[sv] for sv in sinh_vien["StudentID"]}
 
-    # 2. Điểm học phần, quyết định
+    # 2. Điểm học phần, quyết định, chương trình đào tạo
     repo_sinh_vien.thay_diem_va_quyet_dinh(_dong_diem_mon(doc("diem_mon"), ids),
                                            _dong_quyet_dinh(doc("quyet_dinh"), ids))
+    repo_sinh_vien.thay_chuong_trinh(_dong_chuong_trinh(doc("chuong_trinh")))
 
     # 3–5. Lần cập nhật, dự đoán, email
     bang_hk = dt.bang_dac_trung(thu_muc)

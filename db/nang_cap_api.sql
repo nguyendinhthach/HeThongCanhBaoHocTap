@@ -104,5 +104,56 @@ CREATE TABLE dbo.quyet_dinh_canh_bao (
 );
 GO
 
+
+/* --- 5. chuong_trinh — các học phần của từng chương trình đào tạo ----------------
+   nganh = mã chương trình của trường (CQ23CT-PM). Chương trình chuyên ngành
+   của khoá 2023, 2024 chỉ chứa phần chuyên ngành; phần chung nằm ở mã gốc
+   (CQ23CT), lúc đọc phải ghép hai phần. Thay toàn bộ mỗi lần đồng bộ.
+   -------------------------------------------------------------------------- */
+IF OBJECT_ID('dbo.chuong_trinh') IS NULL
+CREATE TABLE dbo.chuong_trinh (
+    nganh      VARCHAR(20)    NOT NULL,
+    ma_mon     NVARCHAR(20)   NOT NULL,
+    ten_mon    NVARCHAR(200)  NOT NULL,
+    so_tc      DECIMAL(4,1)   NOT NULL,
+    hoc_ky_ct  INT            NULL,      -- học kỳ thứ mấy của khoá; NULL = nguồn không ghi được
+    bat_buoc   BIT            NOT NULL,
+
+    CONSTRAINT PK_chuong_trinh PRIMARY KEY (nganh, ma_mon)
+);
+GO
+
+
+/* --- 6. ke_hoach, ke_hoach_mon — môn sinh viên định đăng ký ở một học kỳ --------
+   Sinh viên tự chọn và tự lưu, đồng bộ không đụng tới. Tách hai bảng để phân
+   biệt "chưa lập kế hoạch" với "đã lưu kế hoạch không chọn môn nào".
+   -------------------------------------------------------------------------- */
+IF OBJECT_ID('dbo.ke_hoach') IS NULL
+CREATE TABLE dbo.ke_hoach (
+    id           INT IDENTITY(1,1) NOT NULL,
+    user_id      INT               NOT NULL,
+    nam_bat_dau  INT               NOT NULL,
+    hoc_ky       INT               NOT NULL,
+    thoi_diem    DATETIME2(0)      NOT NULL CONSTRAINT DF_ke_hoach_thoi_diem DEFAULT SYSDATETIME(),
+
+    CONSTRAINT PK_ke_hoach PRIMARY KEY (id),
+    CONSTRAINT FK_ke_hoach_nguoi_dung FOREIGN KEY (user_id)
+        REFERENCES dbo.nguoi_dung (id) ON DELETE CASCADE,
+    CONSTRAINT UQ_ke_hoach_hoc_ky UNIQUE (user_id, nam_bat_dau, hoc_ky),
+    CONSTRAINT CK_ke_hoach_hoc_ky CHECK (hoc_ky IN (1, 2))
+);
+GO
+
+IF OBJECT_ID('dbo.ke_hoach_mon') IS NULL
+CREATE TABLE dbo.ke_hoach_mon (
+    ke_hoach_id  INT           NOT NULL,
+    ma_mon       NVARCHAR(20)  NOT NULL,
+
+    CONSTRAINT PK_ke_hoach_mon PRIMARY KEY (ke_hoach_id, ma_mon),
+    CONSTRAINT FK_ke_hoach_mon FOREIGN KEY (ke_hoach_id)
+        REFERENCES dbo.ke_hoach (id) ON DELETE CASCADE
+);
+GO
+
 PRINT N'Đã nâng cấp HT_CANHBAOHOCTAP cho dữ liệu từ API.';
 GO

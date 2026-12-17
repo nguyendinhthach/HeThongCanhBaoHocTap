@@ -41,6 +41,9 @@ GO
    chiếu nguoi_dung. Chạy xong file này thì chạy lại hai file nâng cấp.
    -------------------------------------------------------------------------- */
 DROP TABLE IF EXISTS dbo.diem_mon;               -- db\nang_cap_api.sql
+DROP TABLE IF EXISTS dbo.chuong_trinh;           -- db\nang_cap_api.sql
+DROP TABLE IF EXISTS dbo.ke_hoach_mon;           -- db\nang_cap_api.sql
+DROP TABLE IF EXISTS dbo.ke_hoach;               -- db\nang_cap_api.sql
 DROP TABLE IF EXISTS dbo.quyet_dinh_canh_bao;    -- db\nang_cap_api.sql
 DROP TABLE IF EXISTS dbo.email_da_gui;
 DROP TABLE IF EXISTS dbo.du_doan;

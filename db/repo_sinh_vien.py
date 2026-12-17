@@ -1,9 +1,11 @@
 """Đọc và ghi dữ liệu đồng bộ từ API của trường (db/nang_cap_api.sql).
 
 Chỉ chứa phần riêng của nguồn API: tài khoản theo MSSV, điểm từng học phần,
-quyết định cảnh báo. Các lần cập nhật, dự đoán và email dùng chung
+quyết định cảnh báo, chương trình đào tạo, kế hoạch học tập. Các lần cập nhật, dự đoán và email dùng chung
 db/repo_canh_bao.py.
 """
+
+from decimal import Decimal
 
 from sqlalchemy import text
 
@@ -82,3 +84,78 @@ def ghi_dau_van(lan_cap_nhat_id: int, dau_van: str) -> None:
     with engine().begin() as cn:
         cn.execute(text("UPDATE dbo.lan_cap_nhat SET dau_van = :dv WHERE id = :id"),
                    {"dv": dau_van, "id": lan_cap_nhat_id})
+
+
+# --- Điểm từng học phần, quyết định, chương trình --------------------------------
+def _dong(cau_lenh: str, **tham_so) -> list[dict]:
+    """Chạy một câu SELECT, trả về list dict; DECIMAL đổi thành float."""
+    with engine().connect() as cn:
+        return [{k: float(v) if isinstance(v, Decimal) else v for k, v in r.items()}
+                for r in cn.execute(text(cau_lenh), tham_so).mappings()]
+
+
+def diem_mon(user_id: int) -> list[dict]:
+    """Mọi học phần có tín chỉ, kỳ cũ trước; nam_bat_dau None là môn được công nhận."""
+    return _dong("""
+        SELECT nam_bat_dau, hoc_ky, ma_mon, ten_mon, so_tc, diem_10, diem_4, diem_chu, tinh_dtb
+        FROM dbo.diem_mon WHERE user_id = :u AND so_tc > 0
+        ORDER BY nam_bat_dau, hoc_ky, ten_mon""", u=user_id)
+
+
+def quyet_dinh(user_id: int) -> list[dict]:
+    """Các quyết định cảnh báo học vụ, theo học kỳ bị xét, kỳ cũ trước."""
+    return _dong("""
+        SELECT nam_bat_dau, hoc_ky, noi_dung, ngay_ky FROM dbo.quyet_dinh_canh_bao
+        WHERE user_id = :u ORDER BY nam_bat_dau, hoc_ky""", u=user_id)
+
+
+def ky_co_diem_gan_nhat() -> tuple[int, int] | None:
+    """(năm bắt đầu, học kỳ) mới nhất trường đã có điểm, tính trên mọi sinh viên."""
+    r = _dong("""
+        SELECT TOP 1 hk.nam_bat_dau, hk.hoc_ky
+        FROM dbo.hoc_ky_tong_ket hk JOIN dbo.lan_cap_nhat l ON l.id = hk.lan_cap_nhat_id
+        WHERE l.nguon = 'api' ORDER BY hk.nam_bat_dau DESC, hk.hoc_ky DESC""")
+    return (r[0]["nam_bat_dau"], r[0]["hoc_ky"]) if r else None
+
+
+def thay_chuong_trinh(cac_mon: list[dict]) -> None:
+    with engine().begin() as cn:
+        cn.execute(text("DELETE FROM dbo.chuong_trinh"))
+        if cac_mon:
+            cn.execute(text("""
+                INSERT INTO dbo.chuong_trinh (nganh, ma_mon, ten_mon, so_tc, hoc_ky_ct, bat_buoc)
+                VALUES (:nganh, :ma_mon, :ten_mon, :so_tc, :hoc_ky_ct, :bat_buoc)"""), cac_mon)
+
+
+def chuong_trinh(nganh: str) -> list[dict]:
+    """Học phần của chương trình `nganh`, gồm cả phần chung ở mã gốc (CQ23CT-PM + CQ23CT)."""
+    return _dong("""
+        SELECT ma_mon, ten_mon, so_tc, hoc_ky_ct, bat_buoc FROM dbo.chuong_trinh
+        WHERE nganh IN (:n, :goc) ORDER BY hoc_ky_ct, ten_mon""", n=nganh, goc=nganh.split("-")[0])
+
+
+# --- Kế hoạch học tập --------------------------------------------------------------
+def ke_hoach(user_id: int, nam_bat_dau: int, hoc_ky: int) -> dict | None:
+    """{"thoi_diem", "ma_mon": set} của kế hoạch đã lưu; chưa lưu thì None."""
+    with engine().connect() as cn:
+        r = cn.execute(text("""
+            SELECT id, thoi_diem FROM dbo.ke_hoach
+            WHERE user_id = :u AND nam_bat_dau = :n AND hoc_ky = :k"""),
+            {"u": user_id, "n": nam_bat_dau, "k": hoc_ky}).mappings().one_or_none()
+        if r is None:
+            return None
+        ma = cn.execute(text("SELECT ma_mon FROM dbo.ke_hoach_mon WHERE ke_hoach_id = :id"), {"id": r["id"]})
+        return {"thoi_diem": r["thoi_diem"], "ma_mon": set(ma.scalars())}
+
+
+def luu_ke_hoach(user_id: int, nam_bat_dau: int, hoc_ky: int, ma_mon: list[str]) -> None:
+    """Ghi đè kế hoạch của học kỳ đó."""
+    khoa = {"u": user_id, "n": nam_bat_dau, "k": hoc_ky}
+    with engine().begin() as cn:
+        cn.execute(text("DELETE FROM dbo.ke_hoach WHERE user_id = :u AND nam_bat_dau = :n AND hoc_ky = :k"), khoa)
+        id_ = cn.execute(text("""
+            INSERT INTO dbo.ke_hoach (user_id, nam_bat_dau, hoc_ky) OUTPUT INSERTED.id
+            VALUES (:u, :n, :k)"""), khoa).scalar_one()
+        if ma_mon:
+            cn.execute(text("INSERT INTO dbo.ke_hoach_mon (ke_hoach_id, ma_mon) VALUES (:id, :m)"),
+                       [{"id": id_, "m": m} for m in ma_mon])

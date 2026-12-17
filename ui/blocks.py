@@ -63,7 +63,7 @@ def sidebar_brand(ten: str, phu: str) -> None:
         f'style="width:52px;height:52px;flex:0 0 52px;object-fit:contain;'
         f'border-radius:10px" />'
         f'<div style="display:flex;flex-direction:column;line-height:1.25">'
-        f'<div style="font-size:14px;font-weight:700;color:{t.TEXT}">'
+        f'<div style="font-size:13px;font-weight:700;white-space:nowrap;color:{t.TEXT}">'
         f"{_esc(ten)}</div>"
         f'<div style="font-size:12px;color:{t.MUTED}">{_esc(phu)}</div>'
         f"</div></div>",

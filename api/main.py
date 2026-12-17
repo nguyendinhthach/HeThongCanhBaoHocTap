@@ -19,8 +19,9 @@ from pydantic import BaseModel, Field
 
 from db import ket_noi
 from db import repo_canh_bao as repo
-from dich_vu import (LoiDaTat, LoiNghiepVu, cau_hinh, du_doan, du_lieu, tai_khoan, tac_vu_canh_bao,
-                     thong_bao)
+from db import repo_sinh_vien
+from dich_vu import (LoiDaTat, LoiNghiepVu, cau_hinh, du_doan, du_lieu, hoc_tap, tai_khoan,
+                     tac_vu_canh_bao, thong_bao)
 import mo_hinh_api
 
 
@@ -106,6 +107,10 @@ class HenNhac(BaseModel):
     so_ngay: Literal[7, 14]
 
 
+class KeHoach(BaseModel):
+    ma_mon: list[str] = Field(max_length=100, description="Mã các môn định đăng ký")
+
+
 # --- Tài khoản ------------------------------------------------------------------
 @app.post("/auth/dang-ky", status_code=201, tags=["Tài khoản"], dependencies=NHAP_TAY)
 def dang_ky(than: DangKy):
@@ -168,6 +173,29 @@ def du_lieu_moi_nhat(user_id: int = Depends(nguoi_dung)):
         return None
     return {**moi, "bang_hoc_ky": du_lieu.ve_json(moi["bang_hoc_ky"]),
             "bang_mon": du_lieu.ve_json(moi["bang_mon"])}
+
+
+@app.get("/diem", tags=["Dữ liệu"])
+def xem_diem(user_id: int = Depends(nguoi_dung)):
+    """Điểm từng học phần do trường cập nhật, kèm trạng thái; kỳ cũ trước."""
+    return hoc_tap.bang_diem(user_id)
+
+
+@app.get("/quyet-dinh", tags=["Dữ liệu"])
+def xem_quyet_dinh(user_id: int = Depends(nguoi_dung)):
+    """Các quyết định cảnh báo học vụ của trường, theo học kỳ bị xét."""
+    return repo_sinh_vien.quyet_dinh(user_id)
+
+
+@app.get("/ke-hoach", tags=["Kế hoạch học tập"])
+def xem_ke_hoach(user_id: int = Depends(nguoi_dung)):
+    return hoc_tap.ke_hoach(user_id)
+
+
+@app.put("/ke-hoach", tags=["Kế hoạch học tập"])
+def luu_ke_hoach(than: KeHoach, user_id: int = Depends(nguoi_dung)):
+    """Ghi đè kế hoạch của học kỳ tới; môn ngoài danh sách gợi ý -> 422."""
+    return hoc_tap.luu_ke_hoach(user_id, than.ma_mon)
 
 
 # --- Dự đoán --------------------------------------------------------------------
