@@ -12,6 +12,9 @@ import pandas as pd
 from sklearn.metrics import average_precision_score, fbeta_score
 
 import dac_trung_api as dt
+import giai_thich
+import logistic_regression
+import mo_hinh_api
 import so_sanh_api
 
 
@@ -76,6 +79,50 @@ def test_bootstrap_khop_sklearn():
     ap, f2 = so_sanh_api._pr_auc_f2(y, p, 0.6, np.ones((1, 60), dtype=int))
     assert np.isclose(ap[0], average_precision_score(y, p))
     assert np.isclose(f2[0], fbeta_score(y, p >= 0.6, beta=2))
+
+
+def _bang_gia(n=300, dao_chieu=False):
+    """Sinh viên giả: điểm thấp, trượt nhiều thì dễ bị cảnh báo kỳ sau."""
+    rng = np.random.default_rng(1)
+    gioi = rng.normal(size=n)
+    nhieu = lambda: rng.normal(scale=0.5, size=n)
+    b = pd.DataFrame({"StudentID": [f"2246A{i:03}" for i in range(n)], "ky": 4, "pham_luat": 0,
+                      "dtb_hk": 2.3 + 0.7 * (gioi + nhieu()), "dtb_tl": 2.4 + 0.6 * (gioi + nhieu()),
+                      "tc_hk": 17 + gioi + nhieu(), "drl": 70 + 10 * (gioi + nhieu()),
+                      "no_tc": 5 - 3 * (gioi + nhieu()), "so_lan_truot_tong": 2 - (gioi + nhieu())})
+    b["canh_bao_ky_sau"] = ((gioi + nhieu() > 1) if dao_chieu else (gioi + nhieu() < -1)).astype(float)
+    return b
+
+
+def test_mo_hinh_api_train_luu_du_doan():
+    b = _bang_gia()
+    with tempfile.TemporaryDirectory() as t:
+        mo_hinh_api.huan_luyen(b, t)
+        goi = mo_hinh_api.tai(t)
+    kq = mo_hinh_api.du_doan(b, goi)
+    assert (kq["du_doan_cho_ky"] == 5).all()
+    assert ((kq["xac_suat"] >= goi["nguong"]) == (kq["muc"] == "cao")).mean() > 0.99   # lệch do làm tròn
+    assert kq.loc[kq["muc"] == "cao", "ly_do"].map(len).min() >= 1
+    assert kq.loc[kq["muc"] == "thap", "ly_do"].map(len).max() == 0
+
+
+def test_he_so_nguoc_chieu_thi_khong_luu():
+    with tempfile.TemporaryDirectory() as t:
+        try:
+            mo_hinh_api.huan_luyen(_bang_gia(dao_chieu=True), t)
+        except ValueError as loi:
+            assert "ngược chiều" in str(loi)
+        else:
+            raise AssertionError("phải báo lỗi")
+        assert os.listdir(t) == []
+
+
+def test_dong_gop_cong_lai_bang_log_odds():
+    b = _bang_gia()
+    X, y = b[mo_hinh_api.COT], b["canh_bao_ky_sau"].astype(int)
+    m = logistic_regression.tao_mo_hinh(C=0.1).fit(X, y)
+    tong = giai_thich.gia_tri_shap(m, X).sum(axis=1) + m[-1].intercept_[0]
+    assert np.allclose(tong, m.decision_function(X))
 
 
 if __name__ == "__main__":
