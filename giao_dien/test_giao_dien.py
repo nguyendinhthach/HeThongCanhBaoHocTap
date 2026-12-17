@@ -19,6 +19,7 @@ sys.path[:0] = [THU_MUC, THU_MUC_GOC, os.path.join(THU_MUC_GOC, "ml")]
 
 # Import trước tiên: đặt HT_DB_NAME sang CSDL tạm trước khi engine được tạo
 from db import test_repo_canh_bao as csdl_tam
+os.environ["HT_CHO_NHAP_TAY"] = "1"          # trừ test_dang_nhap_mssv, các test ở đây là luồng nhập tay
 os.environ["HT_JWT_SECRET"] = "khoa-chi-de-test-" + "x" * 32
 
 import httpx
@@ -126,9 +127,9 @@ def test_khong_ket_noi_duoc_api_bao_ro():
     khach_api.dat_client(httpx.Client(base_url="http://127.0.0.1:9", timeout=2))
     try:
         at = mo_app()
-        o_nhap(at, "dn_email").input("a@dlu.edu.vn")
+        o_nhap(at, "dn_mssv").input("2246A001")        # không hỏi được cấu hình thì hiện form mặc định
         o_nhap(at, "dn_mat_khau").input("matkhau123")
-        bam(at, key="cta_login")
+        bam(at, "Đăng nhập")
         assert "Không kết nối được máy chủ API" in at.error[0].value
     finally:
         khach_api.dat_client(goc)
@@ -278,6 +279,30 @@ def test_xoa_tai_khoan_can_xac_nhan():
     o_nhap(at, "dn_mat_khau").input("matkhau123")
     bam(at, key="cta_login")
     assert "Email hoặc mật khẩu không đúng" in at.error[0].value
+
+
+def test_dang_nhap_mssv():
+    """Luồng mặc định: đăng nhập MSSV là thấy kết quả, không có đăng ký và nhập điểm tay."""
+    import tempfile
+    from dich_vu import dong_bo, test_dong_bo as mau       # mau đặt HT_CHO_NHAP_TAY=0
+    try:
+        with tempfile.TemporaryDirectory() as t:
+            mau.ghi_du_lieu(t)
+            dong_bo.dong_bo(t)
+        at = AppTest.from_file(FILE_APP, default_timeout=60)
+        chay(at)
+        assert not [x for x in at.button if x.label == "Đăng ký"]
+        at.text_input(key="dn_mssv").input(mau.KEM)
+        at.text_input(key="dn_mat_khau").input("123")
+        next(x for x in at.button if x.label == "Đăng nhập").click()
+        chay(at)
+        assert any("Nguy cơ cao" in e.value for e in at.error), [e.value for e in at.error]
+        assert not [x for x in at.button if x.key == "nav_add"]
+        at.button(key="nav_account").click()
+        chay(at)
+        assert not [x for x in at.button if x.label in ("Xoá tài khoản", "Sau 7 ngày")]
+    finally:
+        os.environ["HT_CHO_NHAP_TAY"] = "1"
 
 
 if __name__ == "__main__":

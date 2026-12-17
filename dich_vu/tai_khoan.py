@@ -11,6 +11,7 @@ import jwt
 
 from db import bao_mat
 from db import repo_canh_bao as repo
+from db import repo_sinh_vien
 from dich_vu import LoiDuLieu, LoiTrung, LoiXacThuc, cau_hinh
 
 MAT_KHAU_TOI_THIEU = 8
@@ -36,11 +37,13 @@ def dang_ky(email: str, mat_khau: str, ho_ten: str) -> dict:
     return repo.ho_so_canh_bao(user_id)
 
 
-def dang_nhap(email: str, mat_khau: str) -> str:
-    """Trả về token JWT. Sai email hoặc mật khẩu đều báo cùng một câu (không lộ email nào có tài khoản)."""
-    tk = repo.tai_khoan_theo_email(email)
+def dang_nhap(ten: str, mat_khau: str) -> str:
+    """Trả về token JWT. `ten` là MSSV, hoặc email với tài khoản tự đăng ký. Sai tên hay
+    sai mật khẩu đều báo cùng một câu (không lộ MSSV / email nào có tài khoản)."""
+    tk = repo_sinh_vien.tai_khoan_theo_mssv(ten) or repo.tai_khoan_theo_email(ten)
     if tk is None or not bao_mat.kiem_tra(mat_khau, tk["mat_khau_hash"]):
-        raise LoiXacThuc("Email hoặc mật khẩu không đúng.")
+        ten_o = "Email" if cau_hinh.cho_nhap_tay() else "Mã số sinh viên"     # đúng tên ô trên màn đăng nhập
+        raise LoiXacThuc(f"{ten_o} hoặc mật khẩu không đúng.")
     het_han = datetime.now(timezone.utc) + timedelta(hours=cau_hinh.jwt_het_han_gio())
     return jwt.encode({"sub": str(tk["id"]), "exp": het_han}, cau_hinh.jwt_secret(), algorithm="HS256")
 

@@ -14,9 +14,13 @@ def gui_email(den: str, tieu_de: str, noi_dung: str) -> None:
     if not smtp["user"] or not smtp["mat_khau"] or not smtp["tu"]:
         raise RuntimeError("Cần cấu hình HT_SMTP_USER, HT_SMTP_APP_PASSWORD và HT_EMAIL_TU trong .env.")
 
+    noi_nhan = cau_hinh.noi_nhan_email(den)
+    if noi_nhan != den:
+        tieu_de = f"[Thử nghiệm, gửi {den}] {tieu_de}"
+
     thu = EmailMessage()
     thu["From"] = formataddr((smtp.get("ten_tu") or "", smtp["tu"]))   # "Lighthouse DLU <...>"
-    thu["To"] = den
+    thu["To"] = noi_nhan
     thu["Subject"] = tieu_de
     thu.set_content(noi_dung)
 

@@ -64,18 +64,33 @@ python -m pip install -r requirements.txt
 
 ### 2. Dựng cơ sở dữ liệu
 
-Chạy hai tệp SQL theo đúng thứ tự, bằng SSMS (mở tệp rồi nhấn F5) hoặc dòng
+Chạy ba tệp SQL theo đúng thứ tự, bằng SSMS (mở tệp rồi nhấn F5) hoặc dòng
 lệnh (dùng PowerShell / CMD, không dùng Git Bash):
 
 ```bash
 sqlcmd -S localhost -E -i db/hethongcanhbao.sql        # tạo database, bảng người dùng
 sqlcmd -S localhost -E -I -i db/nang_cap_canh_bao.sql  # 5 bảng của hệ thống cảnh báo
+sqlcmd -S localhost -E -I -f 65001 -i db/nang_cap_api.sql  # đăng nhập MSSV, điểm học phần từ API
 ```
 
 Mặc định kết nối SQL Server trên chính máy này bằng xác thực Windows (không
 cần mật khẩu). Máy khác thì đặt `HT_DB_SERVER` (hoặc `HT_DB_URL`) trong `.env`.
 
-### 3. Tạo mô hình học máy (chỉ làm một lần)
+### 3. Dữ liệu và mô hình học máy
+
+Cần `HT_DLU_API_KEY` trong `.env` (bước 4). Dữ liệu nằm ở `data/api/`, không đưa
+lên git:
+
+```bash
+python ml/tai_api.py --dot2       # tải dữ liệu của trường qua API (khoảng 1.300 lượt gọi)
+python ml/mo_hinh_api.py          # train, lưu models/canh_bao_api.joblib, models/truot_mon_api.joblib
+python -m dich_vu.dong_bo         # tạo tài khoản, nạp điểm vào CSDL, dự đoán cho mọi sinh viên
+```
+
+`dong_bo` chạy lại bao nhiêu lần cũng được; khi API của hệ thống đang chạy thì nó
+tự chạy lúc 3 giờ sáng mỗi ngày.
+
+<details><summary>Mô hình của luồng nhập tay cũ (chỉ cần khi đặt HT_CHO_NHAP_TAY=1 hoặc chạy test)</summary>
 
 `models/` và dữ liệu mô phỏng không đưa lên git nên phải tạo lại:
 
@@ -88,6 +103,8 @@ Phương pháp được chọn tự động từ `results/so_sanh_tom_tat.csv` (
 git). Muốn so sánh lại 5 phương pháp từ đầu: `python ml/so_sanh.py --so-lan-lap 3`
 (khoảng 12 phút) rồi chạy lại `ml/mo_hinh_cuoi.py`.
 
+</details>
+
 ### 4. Cấu hình `.env`
 
 Chép `.env.example` thành `.env` (file này không đưa lên git) rồi điền:
@@ -97,6 +114,9 @@ Chép `.env.example` thành `.env` (file này không đưa lên git) rồi đi�
 - `HT_SMTP_USER`, `HT_SMTP_APP_PASSWORD`, `HT_EMAIL_TU`: Gmail gửi email và
   **mật khẩu ứng dụng** (App password, 16 ký tự viết liền) của Gmail đó. Bỏ
   trống thì hệ thống vẫn chạy, chỉ không gửi được email.
+- Mọi email mặc định chuyển về `HT_EMAIL_THU_NGHIEM` (bỏ trống thì
+  `HT_SMTP_USER`), không gửi tới sinh viên. Chỉ khi đặt `HT_EMAIL_GUI_THAT=1`
+  mới gửi tới địa chỉ `mssv@dlu.edu.vn`.
 
 ### 5. Chạy
 
@@ -110,7 +130,8 @@ python -m uvicorn api.main:app --port 8000
 python -m streamlit run giao_dien/app.py
 ```
 
-- Giao diện: <http://localhost:8501> — tạo tài khoản ở tab **Đăng ký**.
+- Giao diện: <http://localhost:8501> — đăng nhập bằng MSSV có trong dữ liệu, mật khẩu chung `123`
+  (đổi bằng `HT_MAT_KHAU_MAC_DINH` trước khi đồng bộ lần đầu).
 - Tài liệu API (thử trực tiếp được): <http://localhost:8000/docs>.
 - Công cụ kiểm thử mô hình, không cần đăng nhập: `python -m streamlit run thu_nghiem.py`.
 - Dừng: `Ctrl+C` ở từng cửa sổ. Đổi cổng giao diện: thêm `--server.port 8600`.
@@ -126,6 +147,7 @@ dữ liệu thật:
 ```bash
 python db/test_repo_canh_bao.py
 python api/test_api.py
+python dich_vu/test_dong_bo.py
 python giao_dien/test_giao_dien.py
 python -m unittest dich_vu.test_gui_email dich_vu.test_tac_vu_canh_bao
 python ml/test_doc_cong_thong_tin.py      # và các ml/test_*.py khác

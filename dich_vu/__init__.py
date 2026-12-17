@@ -7,6 +7,7 @@ endpoint chỉ nhận / trả dữ liệu.
 - tai_khoan: đăng ký, đăng nhập, token JWT.
 - du_lieu:   đọc văn bản trang Xem điểm (xem trước), lưu một lần cập nhật.
 - du_doan:   dự đoán 3 mục tiêu + gợi ý, lưu, xếp email cảnh báo.
+- dong_bo:   đưa dữ liệu của trường (data/api/) vào CSDL, dự đoán cho mọi sinh viên.
 - thong_bao: soạn nội dung email, hẹn nhắc.
 """
 
@@ -38,6 +39,11 @@ class LoiDuLieu(LoiNghiepVu):
 class LoiXacThuc(LoiNghiepVu):
     """Sai email / mật khẩu, token hết hạn hoặc không hợp lệ (HTTP 401)."""
     ma_http = 401
+
+
+class LoiDaTat(LoiNghiepVu):
+    """Chức năng đang tắt trong cấu hình (HTTP 403)."""
+    ma_http = 403
 
 
 class LoiTrung(LoiNghiepVu):

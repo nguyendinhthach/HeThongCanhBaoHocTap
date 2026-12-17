@@ -159,6 +159,16 @@ def hien_thong_bao():
         getattr(st, loai)(noi_dung)
 
 
+def cho_nhap_tay():
+    """Luồng tự đăng ký và nhập điểm tay có đang bật không (HT_CHO_NHAP_TAY của API)."""
+    if "cho_nhap_tay" not in st.session_state:
+        try:
+            st.session_state.cho_nhap_tay = api.cau_hinh()["cho_nhap_tay"]
+        except api.LoiApi:
+            return False          # API chưa chạy: vẫn hiện màn đăng nhập, bấm vào sẽ báo lỗi kết nối
+    return st.session_state.cho_nhap_tay
+
+
 # --- Đăng nhập / đăng ký --------------------------------------------------------------
 def vao_he_thong(email, mat_khau, dang_ky_truoc=None):
     """Đăng ký (nếu có họ tên) rồi đăng nhập. Lỗi chỉ hiện ở form, không dừng cả trang."""
@@ -181,7 +191,8 @@ def chuyen_tab(che_do):
 
 def man_dang_nhap():
     styles.hide_sidebar()
-    la_dang_nhap = st.session_state.get("auth_mode", "login") == "login"
+    nhap_tay = cho_nhap_tay()
+    la_dang_nhap = not nhap_tay or st.session_state.get("auth_mode", "login") == "login"
     with st.container(key="auth_wrap"):
         with st.container(key="auth_col"):
             st.markdown(anh_svg("logo_ngang_sang.svg", 72), unsafe_allow_html=True)
@@ -189,20 +200,39 @@ def man_dang_nhap():
             st.markdown(
                 f'<div class="mk-h1-auth">Chào mừng đến với {TEN_UNG_DUNG}</div>'
                 f'<div style="font-size:16px;color:{t.MUTED};margin-top:6px">{KHAU_HIEU} cho sinh viên '
-                "Trường Đại học Đà Lạt: dự đoán nguy cơ bị cảnh báo học tập và trượt môn ngay trong "
-                "học kỳ, từ kết quả trên cổng thông tin.</div>", unsafe_allow_html=True)
+                "Trường Đại học Đà Lạt: dự đoán nguy cơ bị cảnh báo học tập và trượt môn từ kết quả "
+                "các học kỳ trước.</div>", unsafe_allow_html=True)
             b.spacer(22)
             with st.container(key="auth_card"):
                 st.markdown(_CSS_AUTH.replace("{active}", "tab_login" if la_dang_nhap else "tab_register"),
                             unsafe_allow_html=True)
-                with st.container(horizontal=True, key="auth_tabs"):
-                    if st.button("Đăng nhập", key="tab_login", type="tertiary"):
-                        chuyen_tab("login")
-                    if st.button("Đăng ký", key="tab_register", type="tertiary"):
-                        chuyen_tab("register")
+                if nhap_tay:
+                    with st.container(horizontal=True, key="auth_tabs"):
+                        if st.button("Đăng nhập", key="tab_login", type="tertiary"):
+                            chuyen_tab("login")
+                        if st.button("Đăng ký", key="tab_register", type="tertiary"):
+                            chuyen_tab("register")
                 hien_thong_bao()
-                form_dang_nhap() if la_dang_nhap else form_dang_ky()
+                if not nhap_tay:
+                    form_dang_nhap_mssv()
+                elif la_dang_nhap:
+                    form_dang_nhap()
+                else:
+                    form_dang_ky()
     b.footer(CHAN_TRANG)
+
+
+def form_dang_nhap_mssv():
+    with st.form("dang_nhap", border=False):           # trong form thì nhấn Enter cũng đăng nhập
+        mssv = st.text_input("Mã số sinh viên", key="dn_mssv", placeholder="2246A054")
+        mat_khau = st.text_input("Mật khẩu", type="password", key="dn_mat_khau")
+        bam = st.form_submit_button("Đăng nhập", type="primary")
+    b.note("Bản thử nghiệm: dùng mật khẩu được cấp, không nhập mật khẩu cổng thông tin của trường.")
+    if bam:
+        if not mssv.strip() or not mat_khau:
+            st.error("Nhập đủ mã số sinh viên và mật khẩu.")
+        else:
+            vao_he_thong(mssv.strip(), mat_khau)
 
 
 def form_dang_nhap():
@@ -253,12 +283,14 @@ def sidebar():
         st.markdown('<div class="mk-side-label">Chức năng</div>', unsafe_allow_html=True)
         with st.container(key="nav_group"):
             for khoa, nhan in TRANG.items():
+                if khoa == "add" and not cho_nhap_tay():
+                    continue
                 if st.button(nhan, key=f"nav_{khoa}", width="stretch"):
                     di_toi(khoa)
 
         ho_so = st.session_state.ho_so
         ten = (ho_so.get("ho_ten") or "").strip() or "Sinh viên"
-        chu_cai = "".join(w[0] for w in ten.split()[-2:]).upper()
+        chu_cai = "SV" if ho_so.get("mssv") else "".join(w[0] for w in ten.split()[-2:]).upper()
         st.markdown(
             f'<div style="margin-top:28px;padding-top:20px;border-top:1px solid {t.BORDER_SOFT};'
             f'display:flex;align-items:center;gap:10px">'
@@ -527,6 +559,10 @@ def trang_ket_qua():
         b.page_title("Kết quả của tôi", "Chưa có kết quả dự đoán nào")
         b.spacer(16)
         hien_thong_bao()
+        if not cho_nhap_tay():
+            st.info("Học kỳ vừa rồi bạn không có điểm nên hệ thống chưa dự đoán được. Kết quả sẽ có "
+                    "sau khi trường cập nhật điểm của học kỳ bạn học tiếp.")
+            return
         st.info("Bạn chưa có kết quả dự đoán nào. Hãy cập nhật kết quả học tập để hệ thống dự đoán.")
         if st.button("Cập nhật kết quả học tập", type="primary"):
             di_toi("add")
@@ -565,7 +601,7 @@ def trang_ket_qua():
             st.markdown("**Gợi ý cho từng môn**\n\n" + "\n".join(
                 f"- **{m['ten_mon']}** ({TEN_MUC[m['muc_nguy_co']].lower()}): {' '.join(m['goi_y'])}"
                 for m in co_goi_y))
-        chua = sum(m["muc_nguy_co"] == "chua_du_doan" for m in kq["truot_mon"])
+        chua = cho_nhap_tay() and sum(m["muc_nguy_co"] == "chua_du_doan" for m in kq["truot_mon"])
         if chua:
             b.note(f"{chua} môn chưa có điểm giữa kỳ nên chưa dự đoán được. Có điểm rồi thì nhập thêm, "
                    "không cần sao chép lại trang Xem điểm.")
@@ -612,20 +648,12 @@ def trang_tai_khoan():
         goi(api.dat_nhan_email, token, bat)
         st.session_state.thong_bao = ("success", "Đã bật nhận email." if bat else "Đã tắt nhận email.")
         st.rerun()
-    b.note("Hệ thống gửi email khi bạn có nguy cơ cao, và nhắc cập nhật vài lần mỗi học kỳ nếu bạn chưa "
-           "nhập đủ điểm.")
-
-    b.spacer()
-    b.section_title("Nhắc tôi cập nhật sau")
-    if not ho_so["nhan_email"]:
-        st.write("Bật nhận email để dùng chức năng này.")
+    if cho_nhap_tay():
+        b.note("Hệ thống gửi email khi bạn có nguy cơ cao, và nhắc cập nhật vài lần mỗi học kỳ nếu bạn chưa "
+               "nhập đủ điểm.")
+        hen_nhac(token, ho_so)
     else:
-        cot1, cot2, _ = st.columns([1, 1, 3])
-        for cot, so_ngay in [(cot1, 7), (cot2, 14)]:
-            if cot.button(f"Sau {so_ngay} ngày", width="stretch"):
-                goi(api.hen_nhac, token, so_ngay)
-                st.session_state.thong_bao = ("success", f"Đã hẹn: hệ thống sẽ nhắc bạn sau {so_ngay} ngày.")
-                st.rerun()
+        b.note("Hệ thống gửi email khi kết quả của bạn chuyển sang nguy cơ cao.")
 
     b.spacer()
     b.section_title("Email của bạn")
@@ -642,11 +670,28 @@ def trang_tai_khoan():
         }), hide_index=True, width="stretch")
 
     b.spacer()
+    if ho_so.get("mssv"):            # tài khoản do trường cấp: không tự xoá được
+        doi_mat_khau(token)
+        return
     trai, phai = st.columns(2, gap="large")
     with trai:
         doi_mat_khau(token)
     with phai:
         xoa_tai_khoan(token)
+
+
+def hen_nhac(token, ho_so):
+    b.spacer()
+    b.section_title("Nhắc tôi cập nhật sau")
+    if not ho_so["nhan_email"]:
+        st.write("Bật nhận email để dùng chức năng này.")
+    else:
+        cot1, cot2, _ = st.columns([1, 1, 3])
+        for cot, so_ngay in [(cot1, 7), (cot2, 14)]:
+            if cot.button(f"Sau {so_ngay} ngày", width="stretch"):
+                goi(api.hen_nhac, token, so_ngay)
+                st.session_state.thong_bao = ("success", f"Đã hẹn: hệ thống sẽ nhắc bạn sau {so_ngay} ngày.")
+                st.rerun()
 
 
 def doi_mat_khau(token):

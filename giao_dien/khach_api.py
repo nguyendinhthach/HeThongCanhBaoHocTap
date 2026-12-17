@@ -61,9 +61,9 @@ def dang_ky(email, mat_khau, ho_ten):
     return _goi("POST", "/auth/dang-ky", json={"email": email, "mat_khau": mat_khau, "ho_ten": ho_ten})
 
 
-def dang_nhap(email, mat_khau):
-    """Trả về token."""
-    return _goi("POST", "/auth/dang-nhap", data={"username": email, "password": mat_khau})["access_token"]
+def dang_nhap(ten, mat_khau):
+    """Trả về token. `ten` là MSSV (hoặc email với tài khoản tự đăng ký)."""
+    return _goi("POST", "/auth/dang-nhap", data={"username": ten, "password": mat_khau})["access_token"]
 
 
 def toi(token):
@@ -86,6 +86,11 @@ def xoa_tai_khoan(token, mat_khau):
 def suc_khoe():
     """Trạng thái API, CSDL và mô hình đang dùng (phương pháp, thời điểm train)."""
     return _goi("GET", "/suc-khoe")
+
+
+def cau_hinh():
+    """{"cho_nhap_tay": bool}"""
+    return _goi("GET", "/cau-hinh")
 
 
 def lua_chon():
