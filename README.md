@@ -5,10 +5,10 @@
 ## Giới thiệu
 
 **Lighthouse** — hệ thống cảnh báo sớm nguy cơ học tập cho sinh viên Trường Đại
-học Đà Lạt. Sinh viên sao chép trang Xem điểm của cổng thông tin, hệ thống dự
-đoán ngay trong học kỳ nguy cơ bị cảnh báo học tập, bị buộc thôi học và trượt
-từng môn (học có giám sát, nhãn theo QĐ 600/QĐ-ĐHĐL), giải thích lý do (SHAP),
-gợi ý cải thiện theo quy chế, và gửi email cảnh báo / nhắc cập nhật.
+học Đà Lạt. Sinh viên đăng nhập bằng MSSV là thấy kết quả, không phải nhập điểm:
+dữ liệu lấy từ API của trường. Mô hình Logistic Regression học từ các học kỳ đã
+qua, dự đoán ngay từ đầu kỳ nguy cơ bị cảnh báo học vụ và trượt từng môn, giải
+thích lý do bằng SHAP, gợi ý theo quy chế QĐ 600/QĐ-ĐHĐL và gửi email cảnh báo.
 
 ## Thông tin đồ án
 
@@ -29,13 +29,14 @@ gợi ý cải thiện theo quy chế, và gửi email cảnh báo / nhắc cậ
 
 ## Chức năng
 
-- Đăng ký, đăng nhập, đổi mật khẩu, xoá tài khoản.
-- Cập nhật kết quả học tập từ trang Xem điểm (kiểm tra và sửa trước khi lưu),
-  hoặc cập nhật nhanh điểm giữa kỳ từ lần trước.
-- Dự đoán 3 mục tiêu với 3 mức nguy cơ, lý do chính, gợi ý cải thiện, xu hướng
-  ĐTB, lịch sử các lần dự đoán.
-- Email cảnh báo khi nguy cơ chuyển sang cao; nhắc cập nhật theo học kỳ và theo
-  hẹn 7 / 14 ngày.
+- **Tổng quan**: mức nguy cơ, lý do, việc nên làm trước, các môn đang học nên để ý.
+- **Xem điểm**: điểm từng học phần theo học kỳ, lọc môn chưa đạt.
+- **Diễn biến**: ĐTB các kỳ so với ngưỡng cảnh báo, quyết định cảnh báo của trường.
+- **Kế hoạch học tập**: chọn và lưu môn cho học kỳ tới, môn học lại xếp trước.
+- **Cách dự đoán**, **Tài khoản và email**; email khi có nguy cơ cao, nhiều nhất một
+  email cho mỗi học kỳ.
+- Luồng cũ (tự đăng ký, nhập điểm từ trang Xem điểm, hẹn nhắc) đang tắt, bật lại
+  bằng `HT_CHO_NHAP_TAY=1`.
 
 Quy tắc nghiệp vụ và thiết kế: [docs/SPEC.md](docs/SPEC.md) (§12 là thiết kế hiện hành).
 
@@ -64,18 +65,33 @@ python -m pip install -r requirements.txt
 
 ### 2. Dựng cơ sở dữ liệu
 
-Chạy hai tệp SQL theo đúng thứ tự, bằng SSMS (mở tệp rồi nhấn F5) hoặc dòng
+Chạy ba tệp SQL theo đúng thứ tự, bằng SSMS (mở tệp rồi nhấn F5) hoặc dòng
 lệnh (dùng PowerShell / CMD, không dùng Git Bash):
 
 ```bash
 sqlcmd -S localhost -E -i db/hethongcanhbao.sql        # tạo database, bảng người dùng
 sqlcmd -S localhost -E -I -i db/nang_cap_canh_bao.sql  # 5 bảng của hệ thống cảnh báo
+sqlcmd -S localhost -E -I -f 65001 -i db/nang_cap_api.sql  # đăng nhập MSSV, điểm học phần từ API
 ```
 
 Mặc định kết nối SQL Server trên chính máy này bằng xác thực Windows (không
 cần mật khẩu). Máy khác thì đặt `HT_DB_SERVER` (hoặc `HT_DB_URL`) trong `.env`.
 
-### 3. Tạo mô hình học máy (chỉ làm một lần)
+### 3. Dữ liệu và mô hình học máy
+
+Cần `HT_DLU_API_KEY` trong `.env` (bước 4). Dữ liệu nằm ở `data/api/`, không đưa
+lên git:
+
+```bash
+python ml/tai_api.py --dot2       # tải dữ liệu của trường qua API (khoảng 1.300 lượt gọi)
+python ml/mo_hinh_api.py          # train, lưu models/canh_bao_api.joblib, models/truot_mon_api.joblib
+python -m dich_vu.dong_bo         # tạo tài khoản, nạp điểm vào CSDL, dự đoán cho mọi sinh viên
+```
+
+`dong_bo` chạy lại bao nhiêu lần cũng được; khi API của hệ thống đang chạy thì nó
+tự chạy lúc 3 giờ sáng mỗi ngày.
+
+<details><summary>Mô hình của luồng nhập tay cũ (chỉ cần khi đặt HT_CHO_NHAP_TAY=1 hoặc chạy test)</summary>
 
 `models/` và dữ liệu mô phỏng không đưa lên git nên phải tạo lại:
 
@@ -88,6 +104,8 @@ Phương pháp được chọn tự động từ `results/so_sanh_tom_tat.csv` (
 git). Muốn so sánh lại 5 phương pháp từ đầu: `python ml/so_sanh.py --so-lan-lap 3`
 (khoảng 12 phút) rồi chạy lại `ml/mo_hinh_cuoi.py`.
 
+</details>
+
 ### 4. Cấu hình `.env`
 
 Chép `.env.example` thành `.env` (file này không đưa lên git) rồi điền:
@@ -97,6 +115,11 @@ Chép `.env.example` thành `.env` (file này không đưa lên git) rồi đi�
 - `HT_SMTP_USER`, `HT_SMTP_APP_PASSWORD`, `HT_EMAIL_TU`: Gmail gửi email và
   **mật khẩu ứng dụng** (App password, 16 ký tự viết liền) của Gmail đó. Bỏ
   trống thì hệ thống vẫn chạy, chỉ không gửi được email.
+- Mọi email mặc định chuyển về `HT_EMAIL_THU_NGHIEM` (bỏ trống thì
+  `HT_SMTP_USER`), không gửi tới sinh viên. Chỉ khi đặt `HT_EMAIL_GUI_THAT=1`
+  mới gửi tới địa chỉ `mssv@dlu.edu.vn`.
+- Gửi thử email cảnh báo của một sinh viên đang ở mức cao (dùng khi trình bày):
+  `python -m dich_vu.gui_thu <MSSV>`.
 
 ### 5. Chạy
 
@@ -110,7 +133,8 @@ python -m uvicorn api.main:app --port 8000
 python -m streamlit run giao_dien/app.py
 ```
 
-- Giao diện: <http://localhost:8501> — tạo tài khoản ở tab **Đăng ký**.
+- Giao diện: <http://localhost:8501> — đăng nhập bằng MSSV có trong dữ liệu, mật khẩu chung `123`
+  (đổi bằng `HT_MAT_KHAU_MAC_DINH` trước khi đồng bộ lần đầu).
 - Tài liệu API (thử trực tiếp được): <http://localhost:8000/docs>.
 - Công cụ kiểm thử mô hình, không cần đăng nhập: `python -m streamlit run thu_nghiem.py`.
 - Dừng: `Ctrl+C` ở từng cửa sổ. Đổi cổng giao diện: thêm `--server.port 8600`.
@@ -126,6 +150,7 @@ dữ liệu thật:
 ```bash
 python db/test_repo_canh_bao.py
 python api/test_api.py
+python dich_vu/test_dong_bo.py
 python giao_dien/test_giao_dien.py
 python -m unittest dich_vu.test_gui_email dich_vu.test_tac_vu_canh_bao
 python ml/test_doc_cong_thong_tin.py      # và các ml/test_*.py khác
@@ -135,7 +160,8 @@ python ml/test_doc_cong_thong_tin.py      # và các ml/test_*.py khác
 
 ```
 giao_dien/            giao diện sinh viên Lighthouse (Streamlit, chỉ gọi API)
-  app.py              4 trang: Kết quả, Cập nhật, Tài khoản và email, Cách dự đoán
+  app.py              khung trang, đăng nhập, trang Tài khoản và email
+  trang_sinh_vien.py  Tổng quan, Xem điểm, Diễn biến, Kế hoạch, Cách dự đoán
   khach_api.py        gọi API qua HTTP
   assets/             logo Lighthouse (SVG)
 api/main.py           FastAPI: các endpoint, chạy kèm tác vụ định kỳ

@@ -65,6 +65,7 @@ def dung_csdl_tam():
     xoa_csdl_tam(cn)
     _chay_script(cn, "hethongcanhbao.sql")
     _chay_script(cn, "nang_cap_canh_bao.sql")
+    _chay_script(cn, "nang_cap_api.sql")
     cn.close()
 
 

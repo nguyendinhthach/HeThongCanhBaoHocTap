@@ -19,7 +19,10 @@ from pydantic import BaseModel, Field
 
 from db import ket_noi
 from db import repo_canh_bao as repo
-from dich_vu import LoiNghiepVu, du_doan, du_lieu, tai_khoan, tac_vu_canh_bao, thong_bao
+from db import repo_sinh_vien
+from dich_vu import (LoiDaTat, LoiNghiepVu, cau_hinh, du_doan, du_lieu, hoc_tap, tai_khoan,
+                     tac_vu_canh_bao, thong_bao)
+import mo_hinh_api
 
 
 @asynccontextmanager
@@ -56,6 +59,15 @@ async def _loi_nghiep_vu(request: Request, loi: LoiNghiepVu):
 def nguoi_dung(token: str = Depends(_oauth2)) -> int:
     """user_id của người gửi token; sai / hết hạn -> 401."""
     return tai_khoan.user_id_tu_token(token)
+
+
+def nhap_tay():
+    """Chặn các API của luồng nhập tay khi cấu hình đang tắt."""
+    if not cau_hinh.cho_nhap_tay():
+        raise LoiDaTat("Chức năng nhập tay đang tắt: dữ liệu được đồng bộ từ trường.")
+
+
+NHAP_TAY = [Depends(nhap_tay)]
 
 
 # --- Dữ liệu vào ----------------------------------------------------------------
@@ -95,15 +107,19 @@ class HenNhac(BaseModel):
     so_ngay: Literal[7, 14]
 
 
+class KeHoach(BaseModel):
+    ma_mon: list[str] = Field(max_length=100, description="Mã các môn định đăng ký")
+
+
 # --- Tài khoản ------------------------------------------------------------------
-@app.post("/auth/dang-ky", status_code=201, tags=["Tài khoản"])
+@app.post("/auth/dang-ky", status_code=201, tags=["Tài khoản"], dependencies=NHAP_TAY)
 def dang_ky(than: DangKy):
     return tai_khoan.dang_ky(than.email, than.mat_khau, than.ho_ten)
 
 
 @app.post("/auth/dang-nhap", tags=["Tài khoản"])
 def dang_nhap(form: OAuth2PasswordRequestForm = Depends()):
-    """Form chuẩn OAuth2: username = email, password = mật khẩu."""
+    """Form chuẩn OAuth2: username = MSSV (hoặc email), password = mật khẩu."""
     return {"access_token": tai_khoan.dang_nhap(form.username, form.password), "token_type": "bearer"}
 
 
@@ -131,7 +147,7 @@ def xoa_tai_khoan(than: XacNhanMatKhau, user_id: int = Depends(nguoi_dung)):
 
 
 # --- Dữ liệu học tập ------------------------------------------------------------
-@app.post("/du-lieu/doc", tags=["Dữ liệu"])
+@app.post("/du-lieu/doc", tags=["Dữ liệu"], dependencies=NHAP_TAY)
 def doc_du_lieu(than: VanBan, user_id: int = Depends(nguoi_dung)):
     """Đọc văn bản trang Xem điểm để XEM TRƯỚC; không lưu gì."""
     return du_lieu.xem_truoc(than.van_ban)
@@ -143,7 +159,7 @@ def lua_chon_du_lieu():
     return du_lieu.lua_chon()
 
 
-@app.post("/du-lieu", status_code=201, tags=["Dữ liệu"])
+@app.post("/du-lieu", status_code=201, tags=["Dữ liệu"], dependencies=NHAP_TAY)
 def luu_du_lieu(than: LanCapNhat, user_id: int = Depends(nguoi_dung)):
     lcn_id = du_lieu.luu(user_id, than.nguon, than.thong_tin, than.hoc_ky, than.mon,
                          than.muc_vang, than.hoc_phi)
@@ -159,8 +175,31 @@ def du_lieu_moi_nhat(user_id: int = Depends(nguoi_dung)):
             "bang_mon": du_lieu.ve_json(moi["bang_mon"])}
 
 
+@app.get("/diem", tags=["Dữ liệu"])
+def xem_diem(user_id: int = Depends(nguoi_dung)):
+    """Điểm từng học phần do trường cập nhật, kèm trạng thái; kỳ cũ trước."""
+    return hoc_tap.bang_diem(user_id)
+
+
+@app.get("/quyet-dinh", tags=["Dữ liệu"])
+def xem_quyet_dinh(user_id: int = Depends(nguoi_dung)):
+    """Các quyết định cảnh báo học vụ của trường, theo học kỳ bị xét."""
+    return repo_sinh_vien.quyet_dinh(user_id)
+
+
+@app.get("/ke-hoach", tags=["Kế hoạch học tập"])
+def xem_ke_hoach(user_id: int = Depends(nguoi_dung)):
+    return hoc_tap.ke_hoach(user_id)
+
+
+@app.put("/ke-hoach", tags=["Kế hoạch học tập"])
+def luu_ke_hoach(than: KeHoach, user_id: int = Depends(nguoi_dung)):
+    """Ghi đè kế hoạch của học kỳ tới; môn ngoài danh sách gợi ý -> 422."""
+    return hoc_tap.luu_ke_hoach(user_id, than.ma_mon)
+
+
 # --- Dự đoán --------------------------------------------------------------------
-@app.post("/du-doan", tags=["Dự đoán"])
+@app.post("/du-doan", tags=["Dự đoán"], dependencies=NHAP_TAY)
 def chay_du_doan(user_id: int = Depends(nguoi_dung)):
     """Dự đoán trên lần cập nhật mới nhất, lưu, xếp email cảnh báo nếu cần
     (có email cảnh báo thì gửi ngay, không chờ lượt gửi hàng đợi kế tiếp)."""
@@ -182,7 +221,7 @@ def lich_su_ket_qua(muc_tieu: Literal["canh_bao", "thoi_hoc"] = "canh_bao", gioi
 
 
 # --- Nhắc và email ----------------------------------------------------------------
-@app.post("/hen-nhac", status_code=201, tags=["Email"])
+@app.post("/hen-nhac", status_code=201, tags=["Email"], dependencies=NHAP_TAY)
 def hen_nhac(than: HenNhac, user_id: int = Depends(nguoi_dung)):
     return {"email_id": thong_bao.hen_nhac(user_id, than.so_ngay)}
 
@@ -193,6 +232,12 @@ def lich_su_email(gioi_han: int = 50, user_id: int = Depends(nguoi_dung)):
 
 
 # --- Hệ thống -------------------------------------------------------------------
+@app.get("/cau-hinh", tags=["Hệ thống"])
+def xem_cau_hinh():
+    """Cho giao diện biết phần nào đang bật (không cần đăng nhập)."""
+    return {"cho_nhap_tay": cau_hinh.cho_nhap_tay()}
+
+
 @app.get("/suc-khoe", tags=["Hệ thống"])
 def suc_khoe():
     """Trạng thái API, CSDL và mô hình đang dùng."""
@@ -204,9 +249,9 @@ def suc_khoe():
     mo_hinh = {}
     for muc_tieu in ("canh_bao", "truot_mon"):
         try:
-            goi = du_doan.goi_mo_hinh(muc_tieu)
+            goi = du_doan.goi_mo_hinh(muc_tieu) if cau_hinh.cho_nhap_tay() else mo_hinh_api.tai(muc_tieu)
             mo_hinh[muc_tieu] = {"phuong_phap": goi["phuong_phap"], "thoi_diem_train": goi["thoi_diem"]}
-        except LoiNghiepVu as loi:
-            mo_hinh[muc_tieu] = loi.thong_bao
+        except (LoiNghiepVu, FileNotFoundError) as loi:
+            mo_hinh[muc_tieu] = str(loi)
     trang_thai["mo_hinh"] = mo_hinh
     return trang_thai

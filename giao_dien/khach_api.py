@@ -61,9 +61,9 @@ def dang_ky(email, mat_khau, ho_ten):
     return _goi("POST", "/auth/dang-ky", json={"email": email, "mat_khau": mat_khau, "ho_ten": ho_ten})
 
 
-def dang_nhap(email, mat_khau):
-    """Trả về token."""
-    return _goi("POST", "/auth/dang-nhap", data={"username": email, "password": mat_khau})["access_token"]
+def dang_nhap(ten, mat_khau):
+    """Trả về token. `ten` là MSSV (hoặc email với tài khoản tự đăng ký)."""
+    return _goi("POST", "/auth/dang-nhap", data={"username": ten, "password": mat_khau})["access_token"]
 
 
 def toi(token):
@@ -88,6 +88,11 @@ def suc_khoe():
     return _goi("GET", "/suc-khoe")
 
 
+def cau_hinh():
+    """{"cho_nhap_tay": bool}"""
+    return _goi("GET", "/cau-hinh")
+
+
 def lua_chon():
     return _goi("GET", "/du-lieu/lua-chon")
 
@@ -104,6 +109,22 @@ def luu_du_lieu(token, thong_tin, hoc_ky, mon, muc_vang=None, hoc_phi=None, nguo
 
 def du_lieu_moi_nhat(token):
     return _goi("GET", "/du-lieu/moi-nhat", token)
+
+
+def diem(token):
+    return _goi("GET", "/diem", token)
+
+
+def quyet_dinh(token):
+    return _goi("GET", "/quyet-dinh", token)
+
+
+def ke_hoach(token):
+    return _goi("GET", "/ke-hoach", token)
+
+
+def luu_ke_hoach(token, ma_mon):
+    return _goi("PUT", "/ke-hoach", token, json={"ma_mon": list(ma_mon)})
 
 
 def du_doan(token):

@@ -1,3 +1,4 @@
+import os
 import unittest
 from unittest.mock import patch
 
@@ -11,6 +12,7 @@ class GuiEmailTests(unittest.TestCase):
             "mat_khau": "app-password", "tu": "alerts@example.test", "ten_tu": "Lighthouse DLU",
         }
         with patch.object(cau_hinh, "smtp", return_value=cau_hinh_smtp), \
+                patch.dict(os.environ, {"HT_EMAIL_GUI_THAT": "1"}), \
                 patch.object(gui_email.smtplib, "SMTP") as smtp_factory:
             smtp = smtp_factory.return_value.__enter__.return_value
 

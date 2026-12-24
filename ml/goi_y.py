@@ -84,12 +84,14 @@ def _tc_ky_toi(bang):
     return max(10.0, float(tc.mean())) if len(tc) else float(TC_KY_TOI_MAC_DINH)
 
 
-def goi_y_hoc_ky(bang_hoc_ky, tc_ky_toi=None):
+def goi_y_hoc_ky(bang_hoc_ky, tc_ky_toi=None, lien_tiep=None):
     """Gợi ý để không bị cảnh báo / buộc thôi học ở học kỳ kế tiếp.
 
     `bang_hoc_ky`: các học kỳ đã có điểm của MỘT sinh viên, cột như ml/
     (hoc_ky, tc_dat_hk, dtb_hk, tctl, tc_dang_ky, dtb_tl, ...). `tc_ky_toi`:
     số TC dự định học kỳ tới; bỏ trống thì ước lượng từ các kỳ trước.
+    `lien_tiep`: số kỳ bị cảnh báo liên tiếp theo quyết định của trường; bỏ
+    trống (không có quyết định) thì tự xét theo quy chế.
     """
     if bang_hoc_ky is None or len(bang_hoc_ky) == 0:
         return []
@@ -115,12 +117,14 @@ def goi_y_hoc_ky(bang_hoc_ky, tc_ky_toi=None):
         goi_y.append("Học kỳ vừa rồi vắng 10–20% số buổi, đã gần mức bị cấm thi (quá 20% giờ lý thuyết): "
                      "nên hạn chế vắng.")
 
-    lien_tiep = 0 if pd.isna(cuoi["so_lan_canh_bao_lien_tiep"]) else int(cuoi["so_lan_canh_bao_lien_tiep"])
+    tu_xet = " (tự xét theo quy chế)" if lien_tiep is None else ""
+    if lien_tiep is None:
+        lien_tiep = 0 if pd.isna(cuoi["so_lan_canh_bao_lien_tiep"]) else int(cuoi["so_lan_canh_bao_lien_tiep"])
     if lien_tiep >= SO_LAN_CANH_BAO_THOI_HOC - 1:
-        goi_y.append(f"Đã bị cảnh báo {lien_tiep} kỳ liên tiếp (tự xét theo quy chế): bị cảnh báo thêm "
+        goi_y.append(f"Đã bị cảnh báo {lien_tiep} kỳ liên tiếp{tu_xet}: bị cảnh báo thêm "
                      "kỳ tới là thuộc diện buộc thôi học (Điều 18.2a). Nên gặp cố vấn học tập ngay.")
     elif lien_tiep == 1:
-        goi_y.append("Kỳ vừa rồi đã bị cảnh báo (tự xét theo quy chế): bị cảnh báo 3 kỳ liên tiếp "
+        goi_y.append(f"Kỳ vừa rồi đã bị cảnh báo{tu_xet}: bị cảnh báo 3 kỳ liên tiếp "
                      "là thuộc diện buộc thôi học.")
 
     # ĐTB tích luỹ chỉ tính môn đạt (Điều 15.4): kỳ tới đạt T tín chỉ với ĐTB g thì

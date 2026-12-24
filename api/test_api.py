@@ -16,6 +16,7 @@ sys.path[:0] = [THU_MUC_GOC, os.path.join(THU_MUC_GOC, "ml")]
 
 # Import trước tiên: đặt HT_DB_NAME sang CSDL tạm trước khi engine được tạo
 from db import test_repo_canh_bao as csdl_tam
+os.environ["HT_CHO_NHAP_TAY"] = "1"          # test luồng nhập tay; luồng MSSV ở dich_vu/test_dong_bo.py
 os.environ["HT_JWT_SECRET"] = "khoa-chi-de-test-" + "x" * 32       # >= 32 byte như cau_hinh yêu cầu
 
 from fastapi.testclient import TestClient

@@ -51,6 +51,31 @@ def smtp() -> dict:
     }
 
 
+def _bat(ten_bien: str) -> bool:
+    return os.environ.get(ten_bien, "").strip() == "1"
+
+
+def cho_nhap_tay() -> bool:
+    """Luồng cũ (tự đăng ký, nhập điểm tay, nhắc nhập điểm). Mặc định TẮT vì dữ liệu
+    đã đồng bộ từ trường; đặt HT_CHO_NHAP_TAY=1 để bật lại."""
+    return _bat("HT_CHO_NHAP_TAY")
+
+
+def mat_khau_mac_dinh() -> str:
+    """Mật khẩu chung của tài khoản sinh viên tạo từ dữ liệu API (bản thử nghiệm)."""
+    return os.environ.get("HT_MAT_KHAU_MAC_DINH") or "123"
+
+
+def noi_nhan_email(den: str) -> str:
+    """Địa chỉ thật sự nhận email. Địa chỉ mssv@dlu.edu.vn do hệ thống tự ghép, có thể
+    trùng người thật, nên mặc định MỌI email chuyển về hộp thư thử nghiệm
+    (HT_EMAIL_THU_NGHIEM, bỏ trống thì hộp thư gửi HT_SMTP_USER). Chỉ gửi đúng
+    người nhận khi đặt HT_EMAIL_GUI_THAT=1."""
+    if _bat("HT_EMAIL_GUI_THAT"):
+        return den
+    return os.environ.get("HT_EMAIL_THU_NGHIEM") or os.environ.get("HT_SMTP_USER", "")
+
+
 def file_moc_hoc_ky() -> str:
     duong_dan = os.environ.get("HT_MOC_HOC_KY", "config/moc_hoc_ky.json")
     return duong_dan if os.path.isabs(duong_dan) else os.path.join(THU_MUC_GOC, duong_dan)

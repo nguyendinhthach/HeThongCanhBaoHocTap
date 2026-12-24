@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 from apscheduler.schedulers.background import BackgroundScheduler
 
 from db import repo_canh_bao as repo
-from dich_vu import cau_hinh, du_doan, thong_bao
+from dich_vu import cau_hinh, dong_bo, du_doan, thong_bao
 from dich_vu.gui_email import gui_email
 
 _log = logging.getLogger(__name__)
@@ -27,17 +27,19 @@ NGAY_XEP_MOI_LAN = 3
 
 def gui_hang_doi_email() -> int:
     """Gửi từng email đến hạn; cập nhật trạng thái theo kết quả SMTP."""
-    da_gui = 0
-    for email in repo.email_den_han():
-        try:
-            gui_email(email["den"], email["tieu_de"], email["noi_dung"])
-        except Exception as loi:
-            repo.danh_dau_loi(email["id"], f"{type(loi).__name__}: {loi}")
-            _log.exception("Gửi email trong hàng đợi thất bại (id=%s).", email["id"])
-        else:
-            repo.danh_dau_da_gui(email["id"])
-            da_gui += 1
-    return da_gui
+    return sum(gui_mot_email(email) for email in repo.email_den_han())
+
+
+def gui_mot_email(email: dict) -> bool:
+    """Gửi một email của hàng đợi ({"id", "den", "tieu_de", "noi_dung"}) và ghi trạng thái."""
+    try:
+        gui_email(email["den"], email["tieu_de"], email["noi_dung"])
+    except Exception as loi:
+        repo.danh_dau_loi(email["id"], f"{type(loi).__name__}: {loi}")
+        _log.exception("Gửi email trong hàng đợi thất bại (id=%s).", email["id"])
+        return False
+    repo.danh_dau_da_gui(email["id"])
+    return True
 
 
 def _doc_moc_hoc_ky() -> list[dict]:
@@ -148,10 +150,15 @@ def _can_du_doan_lai(user_id: int, phien_ban_moi: dict[str, str]) -> bool:
 
 
 def tao_scheduler() -> BackgroundScheduler:
-    """Tạo một scheduler dùng múi giờ Việt Nam và không chạy trùng cùng job."""
+    """Tạo một scheduler dùng múi giờ Việt Nam và không chạy trùng cùng job. Hai tác vụ
+    của luồng nhập tay chỉ chạy khi HT_CHO_NHAP_TAY=1."""
     scheduler = BackgroundScheduler(timezone=_MUI_GIO)
     scheduler.add_job(gui_hang_doi_email, "interval", minutes=5, id="gui_hang_doi_email",
                       max_instances=1, coalesce=True)
+    scheduler.add_job(dong_bo.dong_bo, "cron", hour=3, minute=0, id="dong_bo",
+                      max_instances=1, coalesce=True)
+    if not cau_hinh.cho_nhap_tay():
+        return scheduler
     scheduler.add_job(nhac_theo_moc, "cron", hour=7, minute=0, id="nhac_theo_moc",
                       max_instances=1, coalesce=True)
     scheduler.add_job(du_doan_lai_khi_co_mo_hinh_moi, "cron", hour=2, minute=0,

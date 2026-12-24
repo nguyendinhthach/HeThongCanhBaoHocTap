@@ -38,7 +38,7 @@ from db.ket_noi import engine
 MUC_NGUY_CO = ("thap", "trung_binh", "cao", "chua_du_doan")
 # Loại email trong email_da_gui.loai
 LOAI_EMAIL = ("nhac_giua_ky", "nhac_cuoi_ky", "hen_nhac", "canh_bao", "mo_hinh_moi")
-NGUON = ("cong_thong_tin", "nhap_tay")
+NGUON = ("cong_thong_tin", "nhap_tay", "api")      # "api" chỉ do dich_vu/dong_bo.py ghi
 SO_LAN_THU_TOI_DA = 3
 MA_SV = "SV1"       # du_lieu_cho_ml: mỗi lần cập nhật là một sinh viên, như doc_cong_thong_tin
 
@@ -107,10 +107,11 @@ def tai_khoan_theo_email(email: str) -> dict | None:
 
 
 def ho_so_canh_bao(user_id: int) -> dict | None:
-    """{"id", "email", "ho_ten", "nhan_email", "ngay_tao"}; không có thì None."""
+    """{"id", "email", "ho_ten", "mssv", "lop", "nhan_email", "ngay_tao"}; không có thì None.
+    mssv, lop trống với tài khoản tự đăng ký bằng email."""
     with engine().connect() as cn:
         r = cn.execute(text("""
-            SELECT id, email, ho_ten, nhan_email, ngay_tao
+            SELECT id, email, ho_ten, mssv, lop, nhan_email, ngay_tao
             FROM dbo.nguoi_dung WHERE id = :id
         """), {"id": user_id}).mappings().one_or_none()
     return {**r, "nhan_email": bool(r["nhan_email"])} if r else None
@@ -294,7 +295,7 @@ def nguoi_chua_cap_nhat_tu(moc: datetime) -> list[int]:
     with engine().connect() as cn:
         return list(cn.execute(text("""
             SELECT u.id FROM dbo.nguoi_dung u
-            WHERE u.nhan_email = 1
+            WHERE u.nhan_email = 1 AND u.mssv IS NULL
               AND NOT EXISTS (SELECT 1 FROM dbo.lan_cap_nhat l
                               WHERE l.user_id = u.id AND l.thoi_diem >= :moc)
             ORDER BY u.id
@@ -310,13 +311,15 @@ def nguoi_chua_nhap_xong(nam_bat_dau: int, hoc_ky: int, tu: datetime,
     - xong_khi_du_diem_gk (đang trong kỳ): lần cập nhật từ `tu` trở đi có môn
       đang học và môn nào cũng có điểm giữa kỳ -> xong phần giữa kỳ;
     - còn lại (kể cả chưa cập nhật lần nào) -> cần nhắc.
+
+    Tài khoản MSSV không bao giờ bị nhắc: dữ liệu của họ do đồng bộ lo.
     """
     with engine().connect() as cn:
         return list(cn.execute(text("""
             SELECT u.id FROM dbo.nguoi_dung u
             OUTER APPLY (SELECT TOP (1) l.id, l.thoi_diem FROM dbo.lan_cap_nhat l
                          WHERE l.user_id = u.id ORDER BY l.thoi_diem DESC, l.id DESC) m
-            WHERE u.nhan_email = 1
+            WHERE u.nhan_email = 1 AND u.mssv IS NULL
               AND (m.id IS NULL OR (
                   NOT EXISTS (SELECT 1 FROM dbo.hoc_ky_tong_ket h
                               WHERE h.lan_cap_nhat_id = m.id
@@ -331,13 +334,13 @@ def nguoi_chua_nhap_xong(nam_bat_dau: int, hoc_ky: int, tu: datetime,
 
 def lan_cap_nhat_moi_nhat_moi_nguoi() -> list[tuple[int, int]]:
     """[(user_id, lan_cap_nhat_id mới nhất)] của mọi người đã từng cập nhật
-    (tác vụ 3: dự đoán lại khi có mô hình mới)."""
+    (tác vụ 3: dự đoán lại khi có mô hình mới). Bỏ nguồn 'api': dong_bo.py tự lo."""
     with engine().connect() as cn:
         return [tuple(r) for r in cn.execute(text("""
             SELECT user_id, id FROM (
                 SELECT user_id, id,
                        ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY thoi_diem DESC, id DESC) AS rn
-                FROM dbo.lan_cap_nhat) x
+                FROM dbo.lan_cap_nhat WHERE nguon <> 'api') x
             WHERE rn = 1 ORDER BY user_id
         """))]
 

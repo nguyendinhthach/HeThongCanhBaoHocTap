@@ -31,6 +31,20 @@ _ICON_PATHS = {
         '<rect x="7.2" y="6" width="1.6" height="4" rx=".8" fill="{c}"/>'
         '<rect x="7.2" y="11" width="1.6" height="1.6" rx=".8" fill="{c}"/>'
     ),
+    "grades": (
+        '<rect x="2" y="1.5" width="12" height="13" rx="2" stroke="{c}" stroke-width="1.6" fill="none"/>'
+        '<path d="M5 5.5 H11 M5 8.2 H11 M5 10.9 H8.5" stroke="{c}" stroke-width="1.5" stroke-linecap="round"/>'
+    ),
+    "trend": (
+        '<path d="M1.8 1.8 V14.2 H14.2" stroke="{c}" stroke-width="1.6" stroke-linecap="round" fill="none"/>'
+        '<path d="M4.5 10.5 L7.5 7 L9.8 9 L13.5 4.2" stroke="{c}" stroke-width="1.6" '
+        'stroke-linecap="round" stroke-linejoin="round" fill="none"/>'
+    ),
+    "plan": (
+        '<path d="M1.8 4 L3 5.2 L5.2 2.8 M1.8 11 L3 12.2 L5.2 9.8" stroke="{c}" stroke-width="1.5" '
+        'stroke-linecap="round" stroke-linejoin="round" fill="none"/>'
+        '<path d="M8 4.2 H14.2 M8 11.2 H14.2" stroke="{c}" stroke-width="1.6" stroke-linecap="round"/>'
+    ),
     "account": (
         '<circle cx="8" cy="5" r="3" stroke="{c}" stroke-width="1.6" fill="none"/>'
         '<path d="M2 14.5 C2.6 11.2 5 9.6 8 9.6 C11 9.6 13.4 11.2 14 14.5" '
